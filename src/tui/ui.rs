@@ -736,7 +736,7 @@ fn draw_popup(f: &mut Frame, app: &App) {
                 Line::raw(""),
                 Line::styled(" Files", Style::new().bold()),
                 key_line("^S", "save (asks for a file the first time)"),
-                key_line("^O ^N", "open a project or import .xdd / .od; new project"),
+                key_line("^O ^N", "open or import .xdd/.eds/.od; new project"),
                 key_line("x", "export C, .od, EDS or Markdown"),
                 key_line("q ^C", "quit"),
                 Line::raw(""),

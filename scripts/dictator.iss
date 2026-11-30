@@ -53,6 +53,7 @@ Root: HKA; Subkey: "Software\Classes\Dictator.Project\shell\open\command"; Value
 Root: HKA; Subkey: "Software\Classes\.od\OpenWithProgids"; ValueType: string; ValueName: "Dictator.Project"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty
 Root: HKA; Subkey: "Software\Classes\.xdd\OpenWithProgids"; ValueType: string; ValueName: "Dictator.Project"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty
 Root: HKA; Subkey: "Software\Classes\.xdc\OpenWithProgids"; ValueType: string; ValueName: "Dictator.Project"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty
+Root: HKA; Subkey: "Software\Classes\.eds\OpenWithProgids"; ValueType: string; ValueName: "Dictator.Project"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty
 
 [Run]
 ; dictator cmake writes to the user's profile: for all users, it registers

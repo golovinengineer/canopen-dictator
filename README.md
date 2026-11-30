@@ -44,10 +44,9 @@ Dictator aims to be one editor for all of them:
   (Slint) and a terminal UI (Ratatui). It's developed on macOS, and the same
   code targets Linux and Windows. The command line needs neither front end,
   so it runs on any CI runner or headless box.
-- **Many formats in, many out.** Bring in a CANopenEditor XDD or a
-  CanFestival `.od` today. EDS import is next. From one project, generate
-  EDS for integrators, Markdown docs, and the C object dictionary for your
-  stack.
+- **Many formats in, many out.** Bring in a CANopenEditor XDD, an EDS or a
+  CanFestival `.od`. From one project, generate EDS for integrators,
+  Markdown docs, and the C object dictionary for your stack.
 - **C library for your stack.** CanFestival-family C is done: Dictator
   targets [co_stack](https://github.com/RoboticsHardwareSolutions/co_stack),
   a CanFestival fork that diverged from CanFestival 3.x, and its output is
@@ -75,10 +74,10 @@ Dictator aims to be one editor for all of them:
 | CANopenEditor XDD (4.x) | ✓ | | |
 | CanFestival `.od` | ✓ | ✓ | opens in CanFestival 3.x `objdictedit` |
 | CanFestival C (`.c` + `.h`) | | ✓ | for co_stack; token-identical to `gen_cfile` |
-| EDS | | ✓ | CANopenEditor's layout |
+| EDS | ✓ | ✓ | CANopenEditor's layout |
 | Markdown documentation | | ✓ | CANopenEditor's layout |
 
-CANopenNode v4 `OD.c`/`OD.h`, XDD export and EDS import are planned; see
+CANopenNode v4 `OD.c`/`OD.h` and XDD export are planned; see
 [the issue tracker](https://github.com/golovinengineer/canopen-dictator/issues).
 
 The project file is TOML under its own extension. To keep TOML highlighting,
@@ -142,8 +141,8 @@ users if you choose so, and adds Dictator to the Start menu. Two options,
 both on by default: add Dictator to `PATH`, so the `dictator` command works
 in a new terminal, and register the CMake package (`dictator cmake install`).
 It opens `.objdict` projects on a double click and shows up in Open With for
-`.od`, `.xdd` and `.xdc` files. Running a newer installer upgrades in place;
-uninstall it from Settings → Apps.
+`.od`, `.xdd`, `.xdc` and `.eds` files. Running a newer installer upgrades in
+place; uninstall it from Settings → Apps.
 
 Or take `Dictator-<version>-windows-x64.zip` and run it from any folder:
 `dictator.exe` is the command line and the terminal UI, `dictatorw.exe`
@@ -222,8 +221,8 @@ dictator export MyDevice.objdict \
     --c src/ObjDict.c --eds MyDevice.eds --md docs/MyDevice.md
 ```
 
-You can also open an `.xdd` or `.od` directly in the editor. Saving then
-asks for a new `.objdict` name next to it.
+You can also open an `.xdd`, `.eds` or `.od` directly in the editor. Saving
+then asks for a new `.objdict` name next to it.
 
 ## Window or terminal
 
@@ -263,7 +262,7 @@ Press `?` in the app for this list.
 | `d` `Del` | delete the object or subindex (asks first) |
 | `s` `F2` | device and generator settings |
 | `Ctrl-S` | save (asks for a file name the first time) |
-| `Ctrl-O` / `Ctrl-N` | open a project or import `.xdd` / `.od` / new project |
+| `Ctrl-O` / `Ctrl-N` | open a project or import `.xdd` / `.eds` / `.od` / new project |
 | `x` | export C, `.od`, EDS or Markdown |
 | `q` `Ctrl-C` | quit (asks about unsaved changes) |
 
@@ -276,7 +275,7 @@ complete paths with `Tab` and expand `~`.
 ```
 dictator export PROJECT [--c FILE.c] [--od FILE.od] [--eds FILE.eds] [--md FILE.md] [--strict]
 dictator check PROJECT [--strict]
-dictator import FILE.xdd|FILE.od OUT.objdict
+dictator import FILE.xdd|FILE.eds|FILE.od OUT.objdict
 dictator cmake install | uninstall | dir
 dictator --help
 dictator --version
@@ -382,7 +381,7 @@ committed:
 ```cmake
 find_package(Dictator 0.2 REQUIRED)  # or include(path/to/Dictator.cmake)
 dictator_add_object_dictionary(od
-    PROJECT  ${CMAKE_CURRENT_SOURCE_DIR}/device.objdict  # or .xdd / .od
+    PROJECT  ${CMAKE_CURRENT_SOURCE_DIR}/device.objdict  # or .xdd / .eds / .od
     STACK    canfestival
     NAME     ObjDict           # ObjDict.c / ObjDict.h
     LINK     canfestival       # your target that provides the co_stack headers
@@ -512,7 +511,7 @@ cargo run -- --gui path/to/project    # the window (a plain `cargo run` in a ter
 | Crate | Contents | Licence |
 | --- | --- | --- |
 | `canopen-dictator` (repository root) | GUI, terminal UI and command line (the `dictator` binary) | MIT OR Apache-2.0 |
-| `crates/canopen-dictator-core` | model, project file, editing session, XDD import, EDS and Markdown export | MIT OR Apache-2.0 |
+| `crates/canopen-dictator-core` | model, project file, editing session, XDD and EDS import, EDS and Markdown export | MIT OR Apache-2.0 |
 | `crates/canopen-dictator-canfestival` | CanFestival C generator, `.od` import and export, a port of CanFestival `objdictgen` | LGPL-2.1-or-later |
 
 Both front ends drive the same editing session
