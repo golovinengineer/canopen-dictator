@@ -57,10 +57,54 @@ jobs:
             target/bundle/*.sha256
           if-no-files-found: error
 
+  # No tag check of its own: the macOS job's stops publish.
+  windows:
+    name: Windows installer and zip
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Version
+        id: version
+        run: |
+          "version=$((cargo pkgid) -replace '.*[#@]')" >> $env:GITHUB_OUTPUT
+
+      # .cargo/config.toml links the C runtime statically for the host
+      # triple, x86_64-pc-windows-msvc.
+      - name: Build
+        run: cargo build --release --locked
+      # dictatorw.exe: the same program, linked for the windows subsystem (#59).
+      - name: Make dictatorw.exe
+        run: |
+          $bin = Split-Path (& "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -find 'VC\Tools\MSVC\**\bin\Hostx64\x64\editbin.exe' | Select-Object -First 1)
+          Copy-Item target\release\dictator.exe target\release\dictatorw.exe
+          & "$bin\editbin.exe" /nologo /SUBSYSTEM:WINDOWS target\release\dictatorw.exe
+
+      - name: Build the installer and the zip
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $name = "Dictator-$env:VERSION-windows-x64"
+          iscc "/DAppVersion=$env:VERSION" scripts\dictator.iss
+          Compress-Archive -Path target\release\dictator.exe, target\release\dictatorw.exe, LICENSE-MIT, LICENSE-APACHE -DestinationPath "target\windows\$name.zip"
+          foreach ($file in "$name-setup.exe", "$name.zip") {
+            $hash = (Get-FileHash "target\windows\$file" -Algorithm SHA256).Hash.ToLower()
+            [IO.File]::WriteAllText("$PWD\target\windows\$file.sha256", "$hash  $file`n")
+          }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Dictator-${{ steps.version.outputs.version }}-windows-x64
+          path: target/windows/Dictator-*
+          if-no-files-found: error
+
   # Release every file the build jobs uploaded.
   publish:
     name: GitHub Release
-    needs: macos
+    needs: [macos, windows]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:
@@ -97,10 +141,23 @@ jobs:
           The same binary is the command line and terminal UI. Homebrew links it
           for you; after a manual install, choose File → Install Command Line Tool, or:
           `sudo mkdir -p /usr/local/bin && sudo ln -sf /Applications/Dictator.app/Contents/MacOS/dictator /usr/local/bin/dictator`
+
+          ## Installing on Windows
+
+          Windows 10 or 11, x64 (Windows 11 on Arm runs it by emulation).
+
+          Run `Dictator-*-windows-x64-setup.exe` below. It installs for you alone
+          without admin rights, or for all users; it can add Dictator to `PATH`
+          (the `dictator` command in a new terminal) and register the CMake package.
+          `Dictator-*-windows-x64.zip` holds the same `dictator.exe` (command line
+          and terminal UI) and `dictatorw.exe` (window), to run from any folder.
+
+          The files are not signed yet: if SmartScreen says "Windows protected your
+          PC", click **More info** → **Run anyway**.
           EOF
           prerelease=()
           if [[ "$version" == *-* ]]; then prerelease=(--prerelease); fi
-          gh release create "$TAG" \
+          gh release create "$TAG" --verify-tag \
             --title "Dictator $version" \
             --notes-file notes.md --generate-notes \
             "${prerelease[@]}" \
