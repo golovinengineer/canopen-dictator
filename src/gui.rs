@@ -897,6 +897,44 @@ pub fn run(initial: Option<PathBuf>) -> Result<()> {
             None => slint::CloseRequestResponse::HideWindow,
         });
 
+    // Finder, Open With and the Dock send the files to open to the app
+    // delegate, at launch as well as later. The delegate is winit's, which
+    // doesn't take them: add the method to its class.
+    #[cfg(target_os = "macos")]
+    {
+        use objc2::runtime::AnyObject;
+        use objc2_app_kit::NSApplication;
+        use objc2_foundation::{NSArray, NSURL};
+        let weak = Rc::downgrade(&gui);
+        let open_urls = block2::RcBlock::new(
+            move |_: &AnyObject, _: &NSApplication, urls: &NSArray<NSURL>| {
+                if let Some(g) = weak.upgrade()
+                    && let Some(path) = urls.iter().find_map(|url| url.to_file_path())
+                    && g.settle_unsaved()
+                {
+                    report(&g, g.open_path(&path));
+                }
+            },
+        );
+        let mtm = objc2::MainThreadMarker::new().expect("Slint runs on the main thread");
+        let delegate = NSApplication::sharedApplication(mtm)
+            .delegate()
+            .ok_or_else(|| anyhow::anyhow!("no application delegate"))?;
+        // SAFETY: the block takes self, then the arguments of the method,
+        // whose type encoding is "v@:@@"; the runtime copies the block.
+        let added = unsafe {
+            let imp =
+                objc2::ffi::imp_implementationWithBlock(block2::RcBlock::as_ptr(&open_urls).cast());
+            objc2::ffi::class_addMethod(
+                std::ptr::from_ref(AsRef::<AnyObject>::as_ref(&*delegate).class()).cast_mut(),
+                objc2::sel!(application:openURLs:),
+                imp,
+                c"v@:@@".as_ptr(),
+            )
+        };
+        debug_assert!(added.as_bool(), "winit now handles application:openURLs:");
+    }
+
     // Asked once the window is up and before anything is edited.
     #[cfg(target_os = "macos")]
     {
