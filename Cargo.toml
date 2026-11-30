@@ -85,7 +85,7 @@ tui = ["dep:ratatui"]
 [package.metadata.deb]
 name = "dictator"
 maintainer = "Sergey Golovin <golovinengineer@icloud.com>"
-copyright = "2026 Sergey Golovin"
+license-file = ["assets/linux/copyright", "0"]
 extended-description = """\
 Dictator edits a CANopen object dictionary in a plain-text project file, \
 imports CANopenEditor XDD, EDS and CanFestival .od files, and generates the \
@@ -109,4 +109,6 @@ assets = [
     ["assets/icon/png/dictator-256.png", "usr/share/icons/hicolor/256x256/apps/io.github.golovinengineer.dictator.png", "644"],
     ["assets/icon/png/dictator-512.png", "usr/share/icons/hicolor/512x512/apps/io.github.golovinengineer.dictator.png", "644"],
     ["cmake/*.cmake", "usr/lib/cmake/Dictator/", "644"],
+    ["LICENSE-*", "usr/share/doc/dictator/", "644"],
+    ["crates/canopen-dictator-canfestival/COPYING", "usr/share/doc/dictator/", "644"],
 ]

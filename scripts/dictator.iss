@@ -37,6 +37,7 @@ Name: cmake; Description: "Register the CMake package, for find_package(Dictator
 Source: "..\target\release\dictator.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\target\release\dictatorw.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE-*"; DestDir: "{app}"
+Source: "..\crates\canopen-dictator-canfestival\COPYING"; DestDir: "{app}"
 
 [Icons]
 Name: "{autoprograms}\Dictator"; Filename: "{app}\dictatorw.exe"
