@@ -106,6 +106,8 @@ jobs:
           deb=$(cargo deb --locked --profile dev)
           sudo apt-get install -y "$deb"
           dictator --version
+          ls /usr/share/doc/dictator/{LICENSE-MIT,LICENSE-APACHE,COPYING}
+          grep -q LGPL /usr/share/doc/dictator/copyright
           desktop-file-validate /usr/share/applications/io.github.golovinengineer.dictator.desktop
           gio info -a standard::content-type assets/example/example.objdict | grep 'application/x-dictator-project$'
           cmake -S tests/cmake -B "$RUNNER_TEMP/cmake-deb"

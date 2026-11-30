@@ -1,0 +1,14 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: dictator
+Source: https://github.com/golovinengineer/canopen-dictator
+
+Files: *
+Copyright: 2026 Sergey Golovin
+License: Expat or Apache-2.0
+Comment: Full texts in LICENSE-MIT and LICENSE-APACHE next to this file.
+
+Files: crates/canopen-dictator-canfestival/*
+Copyright: Edouard Tisserant, Francis Dupin, Laurent Bessard
+           2026 Sergey Golovin
+License: LGPL-2.1+
+Comment: Derived from CanFestival. Full text in COPYING next to this file.

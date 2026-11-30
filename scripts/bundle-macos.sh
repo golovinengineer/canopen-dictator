@@ -38,6 +38,7 @@ done
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 lipo -create -output "$APP/Contents/MacOS/dictator" "${binaries[@]}"
+cp LICENSE-MIT LICENSE-APACHE crates/canopen-dictator-canfestival/COPYING "$APP/Contents/Resources/"
 
 # The Liquid Glass icon (macOS 26 and later) comes from the Icon Composer file
 # assets/icon/Dictator.icon; actool compiles it into Assets.car and also

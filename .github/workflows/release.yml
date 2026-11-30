@@ -94,7 +94,7 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           $name = "Dictator-$env:VERSION-windows-x64"
           iscc "/DAppVersion=$env:VERSION" scripts\dictator.iss
-          Compress-Archive -Path target\release\dictator.exe, target\release\dictatorw.exe, LICENSE-MIT, LICENSE-APACHE -DestinationPath "target\windows\$name.zip"
+          Compress-Archive -Path target\release\dictator.exe, target\release\dictatorw.exe, LICENSE-MIT, LICENSE-APACHE, crates\canopen-dictator-canfestival\COPYING -DestinationPath "target\windows\$name.zip"
           foreach ($file in "$name-setup.exe", "$name.zip") {
             $hash = (Get-FileHash "target\windows\$file" -Algorithm SHA256).Hash.ToLower()
             [IO.File]::WriteAllText("$PWD\target\windows\$file.sha256", "$hash  $file`n")
