@@ -44,6 +44,11 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME does not match the Cargo version $version (expected v$version)"
             exit 1
           fi
+          # X.Y.99 is main between releases, never a release.
+          if [[ "$GITHUB_REF_TYPE" == tag && "$version" =~ ^[0-9]+\.[0-9]+\.99$ ]]; then
+            echo "::error::$version is a development version; release X.Y.0 or a patch instead"
+            exit 1
+          fi
 
       - name: Build Dictator.app
         run: scripts/bundle-macos.sh
