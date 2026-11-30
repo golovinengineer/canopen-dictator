@@ -152,6 +152,10 @@ jobs:
           `Dictator-*-windows-x64.zip` holds the same `dictator.exe` (command line
           and terminal UI) and `dictatorw.exe` (window), to run from any folder.
 
+          Or with Scoop, without admin rights:
+          `scoop bucket add golovinengineer https://github.com/golovinengineer/scoop-bucket`,
+          then `scoop install dictator`.
+
           The files are not signed yet: if SmartScreen says "Windows protected your
           PC", click **More info** → **Run anyway**.
           EOF
@@ -190,6 +194,46 @@ jobs:
           cd tap
           if git diff --quiet; then
             echo "The cask is already at $version"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "dictator $version"
+          git push
+
+  # Point the manifest in golovinengineer/scoop-bucket at the new release.
+  # Needs the secret SCOOP_BUCKET_TOKEN (fine-grained token, contents
+  # read/write on that repository only); without it the job only leaves a
+  # notice.
+  scoop:
+    name: Scoop bucket
+    needs: publish
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Update bucket/dictator.json
+        env:
+          BUCKET_TOKEN: ${{ secrets.SCOOP_BUCKET_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [[ -z "$BUCKET_TOKEN" ]]; then
+            echo "::notice::SCOOP_BUCKET_TOKEN is not set; the Scoop bucket was not updated"
+            exit 0
+          fi
+          version=${TAG#v}
+          [[ $version =~ ^[0-9]+(\.[0-9]+)+(-[0-9A-Za-z.]+)?$ ]] || { echo "::error::bad version: $version"; exit 1; }
+          url="https://github.com/$REPO/releases/download/$TAG/Dictator-$version-windows-x64.zip"
+          sha=$(curl -fsSL "$url.sha256" | cut -d' ' -f1)
+          [[ $sha =~ ^[0-9a-f]{64}$ ]] || { echo "::error::bad sha256: $sha"; exit 1; }
+          git clone --depth 1 "https://x-access-token:$BUCKET_TOKEN@github.com/golovinengineer/scoop-bucket.git" scoop
+          cd scoop
+          jq --indent 4 --arg version "$version" --arg url "$url" --arg sha "$sha" \
+            '.version = $version | .architecture."64bit".url = $url | .architecture."64bit".hash = $sha' \
+            bucket/dictator.json > dictator.json
+          mv dictator.json bucket/dictator.json
+          if git diff --quiet; then
+            echo "The manifest is already at $version"
             exit 0
           fi
           git config user.name "github-actions[bot]"
