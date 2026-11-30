@@ -133,6 +133,28 @@ sudo mkdir -p /usr/local/bin
 sudo ln -sf /Applications/Dictator.app/Contents/MacOS/dictator /usr/local/bin/dictator
 ```
 
+### Windows
+
+Download `Dictator-<version>-windows-x64-setup.exe` from
+[Releases](https://github.com/golovinengineer/canopen-dictator/releases)
+and run it. It installs for you alone without admin rights, or for all
+users if you choose so, and adds Dictator to the Start menu. Two options,
+both on by default: add Dictator to `PATH`, so the `dictator` command works
+in a new terminal, and register the CMake package (`dictator cmake install`).
+It opens `.objdict` projects on a double click and shows up in Open With for
+`.od`, `.xdd` and `.xdc` files. Running a newer installer upgrades in place;
+uninstall it from Settings → Apps.
+
+Or take `Dictator-<version>-windows-x64.zip` and run it from any folder:
+`dictator.exe` is the command line and the terminal UI, `dictatorw.exe`
+opens the window without a console.
+
+Both run on Windows 10 and 11, x64; Windows 11 on Arm runs them by
+emulation.
+
+The files are not signed yet, so SmartScreen may stop the first start with
+"Windows protected your PC": click **More info**, then **Run anyway**.
+
 ### With Cargo
 
 With a recent stable Rust toolchain (the crates use edition 2024), install
