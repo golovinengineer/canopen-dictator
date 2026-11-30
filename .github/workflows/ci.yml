@@ -119,9 +119,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-musl
       - uses: Swatinem/rust-cache@v2
+      # musl, as the release's static command-line binaries.
       - name: Test without GUI and TUI
-        run: cargo test --workspace --locked --no-default-features
+        run: cargo test --workspace --locked --no-default-features --target x86_64-unknown-linux-musl
 
   cmake:
     name: Linux (CMake integration)

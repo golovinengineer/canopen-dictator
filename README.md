@@ -392,6 +392,11 @@ Later jobs can pick up the generated files as artifacts. Attach the EDS
 and the Markdown to a release so integrators get files that match the
 firmware.
 
+**Without Rust**, on any Linux (Alpine included): each release from 0.4.0 has
+`dictator-<version>-cli-linux-x86_64.tar.gz` and `…-aarch64.tar.gz`, the
+command line alone, linked statically; put the `dictator` inside on `PATH`
+and run `dictator cmake install` for a CMake build.
+
 **If you'd rather commit the generated files**, for example so the firmware
 builds without Dictator, add a check that fails when someone edits the
 project but forgets to regenerate:
