@@ -527,8 +527,13 @@ records the design decisions and notes on each file format.
 Each change is a branch and a pull request into `main`, titled
 `area: summary` and labelled, so it shows up in the right section of the
 release notes. `main` takes merge commits only, so every commit is kept;
-each should build and pass on its own. A release is a `vX.Y.Z` tag on
-`main`.
+each should build and pass on its own.
+
+Between releases `main` is version `X.Y.99`, on the way to `X.(Y+1).0`. A
+release is a pull request setting the version to `X.(Y+1).0`, a
+`vX.(Y+1).0` tag on `main`, then a pull request setting `X.(Y+1).99`; both
+version pull requests are labelled `release`, which keeps them out of the
+release notes. Patch releases come from a `release/X.Y` branch.
 
 ## Licence
 
