@@ -325,7 +325,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: golovinengineer/canopen-dictator@v0.2.0
+      - uses: golovinengineer/canopen-dictator@v0.3.0
       - run: dictator check device.objdict --strict
       - run: |
           dictator export device.objdict \
@@ -344,7 +344,7 @@ after it. GitLab CI, `.gitlab-ci.yml`:
 object-dictionary:
   image: rust:latest
   variables:
-    DICTATOR_VERSION: "0.2.0"
+    DICTATOR_VERSION: "0.3.0"
     CARGO_HOME: $CI_PROJECT_DIR/.cargo
   cache:
     key: dictator-$DICTATOR_VERSION
