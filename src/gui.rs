@@ -917,22 +917,22 @@ pub fn run(initial: Option<PathBuf>) -> Result<()> {
             },
         );
         let mtm = objc2::MainThreadMarker::new().expect("Slint runs on the main thread");
-        let delegate = NSApplication::sharedApplication(mtm)
-            .delegate()
-            .ok_or_else(|| anyhow::anyhow!("no application delegate"))?;
-        // SAFETY: the block takes self, then the arguments of the method,
-        // whose type encoding is "v@:@@"; the runtime copies the block.
-        let added = unsafe {
-            let imp =
-                objc2::ffi::imp_implementationWithBlock(block2::RcBlock::as_ptr(&open_urls).cast());
-            objc2::ffi::class_addMethod(
-                std::ptr::from_ref(AsRef::<AnyObject>::as_ref(&*delegate).class()).cast_mut(),
-                objc2::sel!(application:openURLs:),
-                imp,
-                c"v@:@@".as_ptr(),
-            )
-        };
-        debug_assert!(added.as_bool(), "winit now handles application:openURLs:");
+        if let Some(delegate) = NSApplication::sharedApplication(mtm).delegate() {
+            // SAFETY: the block takes self, then the arguments of the method,
+            // whose type encoding is "v@:@@"; the runtime copies the block.
+            let added = unsafe {
+                let imp = objc2::ffi::imp_implementationWithBlock(
+                    block2::RcBlock::as_ptr(&open_urls).cast(),
+                );
+                objc2::ffi::class_addMethod(
+                    std::ptr::from_ref(AsRef::<AnyObject>::as_ref(&*delegate).class()).cast_mut(),
+                    objc2::sel!(application:openURLs:),
+                    imp,
+                    c"v@:@@".as_ptr(),
+                )
+            };
+            debug_assert!(added.as_bool(), "winit now handles application:openURLs:");
+        }
     }
 
     // Asked once the window is up and before anything is edited.
@@ -941,7 +941,9 @@ pub fn run(initial: Option<PathBuf>) -> Result<()> {
         let weak = Rc::downgrade(&gui);
         slint::Timer::single_shot(std::time::Duration::ZERO, move || {
             if let Some(g) = weak.upgrade() {
-                report(&g, g.offer_move_to_applications(initial.as_deref()));
+                // A document from the Finder arrives before this, not in `initial`.
+                let project = g.editor.borrow().path.clone().or_else(|| initial.clone());
+                report(&g, g.offer_move_to_applications(project.as_deref()));
             }
         });
     }
