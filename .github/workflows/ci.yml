@@ -91,13 +91,25 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
-      # Slint's font lookup; winit and the rfd portal load their libraries at run time.
-      - name: Install fontconfig
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libfontconfig1-dev
+      # Slint's font lookup, and the tools the .deb check below uses.
+      - name: Install fontconfig and cargo-deb
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends libfontconfig1-dev desktop-file-utils libglib2.0-bin shared-mime-info
+          cargo install cargo-deb --version 3.8.0 --locked
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Test
         run: cargo test --workspace --locked
+      # The release's .deb, from the debug build the tests left.
+      - name: Install and check the .deb
+        run: |
+          deb=$(cargo deb --locked --profile dev)
+          sudo apt-get install -y "$deb"
+          dictator --version
+          desktop-file-validate /usr/share/applications/io.github.golovinengineer.dictator.desktop
+          gio info -a standard::content-type assets/example/example.objdict | grep 'application/x-dictator-project$'
+          cmake -S tests/cmake -B "$RUNNER_TEMP/cmake-deb"
+          cmake --build "$RUNNER_TEMP/cmake-deb"
 
   linux-cli:
     name: Linux (command line only)

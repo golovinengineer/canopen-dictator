@@ -736,6 +736,8 @@ fn command_line_tool(install: bool) -> Result<String> {
 
 pub fn run(initial: Option<PathBuf>) -> Result<()> {
     let ui = MainWindow::new()?;
+    // On Wayland and X11, matches the window to its .desktop file and icon.
+    slint::set_xdg_app_id("io.github.golovinengineer.dictator")?;
     let gui = Rc::new(Gui {
         ui,
         editor: RefCell::new(Editor::default()),
