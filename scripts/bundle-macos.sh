@@ -99,6 +99,97 @@ cat > "$APP/Contents/Info.plist" <<EOF
     <string>public.app-category.developer-tools</string>
     <key>NSHighResolutionCapable</key>
     <true/>
+    <!-- Without an icon of its own, a project shows the app icon on a page.
+         A project named x.objdict.toml has the extension toml, which is not
+         ours to claim: only .objdict opens from the Finder. -->
+    <key>UTExportedTypeDeclarations</key>
+    <array>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>$BUNDLE_ID.objdict</string>
+            <key>UTTypeDescription</key>
+            <string>Dictator project</string>
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.plain-text</string>
+                <string>public.data</string>
+            </array>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key>
+                <array>
+                    <string>objdict</string>
+                </array>
+            </dict>
+        </dict>
+    </array>
+    <key>UTImportedTypeDeclarations</key>
+    <array>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>$BUNDLE_ID.od</string>
+            <key>UTTypeDescription</key>
+            <string>CanFestival object dictionary</string>
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.xml</string>
+            </array>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key>
+                <array>
+                    <string>od</string>
+                </array>
+            </dict>
+        </dict>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>$BUNDLE_ID.xdd</string>
+            <key>UTTypeDescription</key>
+            <string>CANopen XML device description</string>
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.xml</string>
+            </array>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key>
+                <array>
+                    <string>xdd</string>
+                    <string>xdc</string>
+                </array>
+            </dict>
+        </dict>
+    </array>
+    <!-- Dictator never writes back to a file it imports: Viewer. -->
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>Dictator project</string>
+            <key>CFBundleTypeRole</key>
+            <string>Editor</string>
+            <key>LSHandlerRank</key>
+            <string>Owner</string>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>$BUNDLE_ID.objdict</string>
+            </array>
+        </dict>
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>CANopen object dictionary</string>
+            <key>CFBundleTypeRole</key>
+            <string>Viewer</string>
+            <key>LSHandlerRank</key>
+            <string>Alternate</string>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>$BUNDLE_ID.od</string>
+                <string>$BUNDLE_ID.xdd</string>
+            </array>
+        </dict>
+    </array>
 </dict>
 </plist>
 EOF
