@@ -55,6 +55,8 @@ jobs:
           & "$bin\editbin.exe" /nologo /SUBSYSTEM:WINDOWS target\debug\dictatorw.exe
           if (-not (& "$bin\dumpbin.exe" /headers target\debug\dictatorw.exe | Select-String 'subsystem \(Windows GUI\)')) { exit 1 }
           if (& "$bin\dumpbin.exe" /dependents target\debug\dictatorw.exe | Select-String 'VCRUNTIME') { exit 1 }
+      - name: Check version resource
+        run: if ((Get-Item target\debug\dictatorw.exe).VersionInfo.ProductVersion -ne ((cargo pkgid) -replace '.*[#@]')) { exit 1 }
       # Visual Studio with clang-cl: cl.exe rejects co_stack's __attribute__((weak)).
       # Build paths as D:/..., as CMake prints them.
       - name: CMake test project (Visual Studio, clang-cl)
