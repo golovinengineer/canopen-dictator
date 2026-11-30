@@ -8,11 +8,11 @@ use anyhow::{Context, Result, anyhow, bail};
 
 use canopen_dictator_canfestival as canfestival;
 use canopen_dictator_core::model::ObjectDictionary;
-use canopen_dictator_core::{export, project, xdd};
+use canopen_dictator_core::{eds, export, project, xdd};
 
 /// File extensions (lowercase) that are imported rather than opened.
 #[cfg(any(feature = "gui", feature = "tui"))]
-pub const IMPORT_EXTENSIONS: [&str; 4] = ["xdd", "xdc", "xpd", "od"];
+pub const IMPORT_EXTENSIONS: [&str; 5] = ["xdd", "xdc", "xpd", "eds", "od"];
 
 fn extension(path: &Path) -> String {
     path.extension()
@@ -21,13 +21,13 @@ fn extension(path: &Path) -> String {
         .unwrap_or_default()
 }
 
-/// XDD or CanFestival `.od`: becomes a new, unsaved project.
+/// XDD, EDS or CanFestival `.od`: becomes a new, unsaved project.
 #[cfg(any(feature = "gui", feature = "tui"))]
 pub fn is_import(path: &Path) -> bool {
     IMPORT_EXTENSIONS.contains(&extension(path).as_str())
 }
 
-/// Open a native project or import an XDD / `.od`, by file extension.
+/// Open a native project or import an XDD / EDS / `.od`, by file extension.
 /// Also returns warnings: what an import could not carry over, and the
 /// values that won't export (see [`ObjectDictionary::value_problems`]).
 /// Those values are kept, so they can be fixed in the editor.
@@ -35,6 +35,7 @@ pub fn open(path: &Path) -> Result<(ObjectDictionary, Vec<String>)> {
     let (od, mut warnings) = match extension(path).as_str() {
         "od" => canfestival::od::load(path).map(|i| (i.od, i.warnings))?,
         "xdd" | "xdc" | "xpd" => (xdd::load(path)?, Vec::new()),
+        "eds" => (eds::load(path)?, Vec::new()),
         _ => (project::load(path)?, Vec::new()),
     };
     warnings.extend(
@@ -138,7 +139,12 @@ mod tests {
 
     #[test]
     fn example_files_open_without_value_problems() {
-        for name in ["example.objdict", "example.xdd", "example.od"] {
+        for name in [
+            "example.objdict",
+            "example.xdd",
+            "example.eds",
+            "example.od",
+        ] {
             let (_, warnings) = open(&asset(name)).unwrap();
             assert!(
                 !warnings.iter().any(|w| w.contains("before exporting")),

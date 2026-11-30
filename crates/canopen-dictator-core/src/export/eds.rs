@@ -3,7 +3,6 @@
 //! EDS export (CiA 306), laid out the way CANopenEditor writes it so the
 //! output can be diffed against files produced by that tool.
 //!
-// TODO: EDS import.
 // TODO: DCF export (ParameterValue, node id, baud rate).
 // TODO: CompactSubObj, ObjFlags, boot-up flags (written as 0 for now).
 

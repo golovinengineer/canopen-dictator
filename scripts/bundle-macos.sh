@@ -160,6 +160,23 @@ cat > "$APP/Contents/Info.plist" <<EOF
                 </array>
             </dict>
         </dict>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>$BUNDLE_ID.eds</string>
+            <key>UTTypeDescription</key>
+            <string>CANopen electronic data sheet</string>
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.plain-text</string>
+            </array>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key>
+                <array>
+                    <string>eds</string>
+                </array>
+            </dict>
+        </dict>
     </array>
     <!-- Dictator never writes back to a file it imports: Viewer. -->
     <key>CFBundleDocumentTypes</key>
@@ -187,6 +204,7 @@ cat > "$APP/Contents/Info.plist" <<EOF
             <array>
                 <string>$BUNDLE_ID.od</string>
                 <string>$BUNDLE_ID.xdd</string>
+                <string>$BUNDLE_ID.eds</string>
             </array>
         </dict>
     </array>

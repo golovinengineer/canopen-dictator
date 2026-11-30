@@ -468,7 +468,7 @@ impl Gui {
             .dialog()
             .add_filter(
                 "Object dictionary",
-                &["objdict", "toml", "xdd", "xdc", "od"],
+                &["objdict", "toml", "xdd", "xdc", "eds", "od"],
             )
             .pick_file();
         match picked {

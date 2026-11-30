@@ -24,7 +24,7 @@ dictator - CANopen object dictionary editor
 Usage:
   dictator [--gui | --tui] [PROJECT]
       Open the editor, optionally loading a .objdict project, or
-      importing a CANopenEditor .xdd or a CanFestival .od.
+      importing a CANopenEditor .xdd, an .eds or a CanFestival .od.
       Started from a terminal it runs in the terminal; otherwise, or with
       --gui, it opens a window. --tui forces the terminal UI. The
       DICTATOR_UI environment variable (gui or tui) sets the default.
@@ -39,8 +39,9 @@ Usage:
       that don't fit their type, and with --strict on import warnings too.
       Problems specific to one output show up only in export.
 
-  dictator import FILE.xdd|FILE.od OUT.objdict
-      Convert a CANopenEditor XDD or a CanFestival .od into a project file.
+  dictator import FILE.xdd|FILE.eds|FILE.od OUT.objdict
+      Convert a CANopenEditor XDD, an EDS or a CanFestival .od into a project
+      file.
 
   dictator cmake install | uninstall | dir
       install writes the CMake package for this binary to a per-user
@@ -119,7 +120,7 @@ fn open(path: &Path) -> Result<canopen_dictator_core::model::ObjectDictionary> {
 
 fn import(args: &[String]) -> Result<()> {
     let [input, output] = args else {
-        bail!("import needs an input .xdd or .od and an output .objdict");
+        bail!("import needs an input .xdd, .eds or .od and an output .objdict");
     };
     let od = open(Path::new(input))?;
     let output_path = Path::new(output);

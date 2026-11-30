@@ -79,6 +79,13 @@ and DOMAIN alike as `BITSTRING` and tells them apart by the default value;
 the import does the same (with a default: OCTET_STRING). More CANopenEditor
 behaviour is listed in `assets/example/README.md`.
 
+### EDS import
+
+The inverse of the EDS export. CANopenEditor's comment keys
+`;StorageLocation` and `;TPDODetectCos` are read; octal defaults and limits
+(`010`) are rewritten as decimal, since the project reads them as decimal.
+`CompactSubObj` and unknown data types fail the import.
+
 ### `.od` import and export
 
 An `.od` is CanFestival's `node.Node` saved with `gnosis.xml.pickle`
