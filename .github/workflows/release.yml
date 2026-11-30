@@ -152,6 +152,10 @@ jobs:
           `Dictator-*-windows-x64.zip` holds the same `dictator.exe` (command line
           and terminal UI) and `dictatorw.exe` (window), to run from any folder.
 
+          Or with Scoop, without admin rights:
+          `scoop bucket add golovinengineer https://github.com/golovinengineer/scoop-bucket`,
+          then `scoop install dictator`.
+
           The files are not signed yet: if SmartScreen says "Windows protected your
           PC", click **More info** → **Run anyway**.
           EOF

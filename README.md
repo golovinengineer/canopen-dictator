@@ -149,7 +149,17 @@ Or take `Dictator-<version>-windows-x64.zip` and run it from any folder:
 `dictator.exe` is the command line and the terminal UI, `dictatorw.exe`
 opens the window without a console.
 
-Both run on Windows 10 and 11, x64; Windows 11 on Arm runs them by
+Or with [Scoop](https://scoop.sh), without admin rights:
+
+```powershell
+scoop bucket add golovinengineer https://github.com/golovinengineer/scoop-bucket
+scoop install dictator
+```
+
+That puts `dictator` on `PATH` and Dictator in the Start menu; `scoop update`
+picks up new releases. Scoop doesn't register file types; the installer does.
+
+All three run on Windows 10 and 11, x64; Windows 11 on Arm runs them by
 emulation.
 
 The files are not signed yet, so SmartScreen may stop the first start with
