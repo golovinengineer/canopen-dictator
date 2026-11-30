@@ -1,1 +1,5 @@
+* text=auto eol=lf
 *.objdict linguist-language=TOML
+assets/example/OD.c -text
+assets/example/OD.h -text
+assets/example/example.md -text
