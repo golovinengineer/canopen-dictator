@@ -164,6 +164,35 @@ emulation.
 The files are not signed yet, so SmartScreen may stop the first start with
 "Windows protected your PC": click **More info**, then **Run anyway**.
 
+### Linux
+
+Ubuntu 22.04, Debian 12 and newer, on x86-64 (`amd64`) or Arm64 (`arm64`):
+download `dictator_<version>_amd64.deb` or `dictator_<version>_arm64.deb`
+from [Releases](https://github.com/golovinengineer/canopen-dictator/releases)
+and install it with apt, which also installs the libraries it needs:
+
+```sh
+sudo apt install ./dictator_<version>_amd64.deb
+```
+
+That installs `dictator` (the window, the terminal UI and the command line)
+and puts Dictator in the app menu. It opens `.objdict` projects on a double
+click and shows up in Open With for `.od`, `.xdd`, `.xdc` and `.eds` files.
+It also installs the CMake package system-wide, so `find_package(Dictator)`
+works without `dictator cmake install`.
+
+On other distributions, `dictator-<version>-linux-<arch>.tar.gz` holds the
+same files in `bin/`, `lib/` and `share/`. Unpack it into a prefix, for
+example `~/.local`, and update the file types:
+
+```sh
+tar -xzf dictator-<version>-linux-amd64.tar.gz --strip-components=1 -C ~/.local
+update-mime-database ~/.local/share/mime
+```
+
+The binary needs glibc 2.35 or newer, fontconfig, xkbcommon, Wayland or X11
+and EGL or OpenGL.
+
 ### With Cargo
 
 With a recent stable Rust toolchain (the crates use edition 2024), install

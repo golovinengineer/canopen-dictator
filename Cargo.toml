@@ -79,3 +79,34 @@ gui = [
 ]
 # Ratatui terminal UI, for launching from a terminal.
 tui = ["dep:ratatui"]
+
+# The .deb (cargo deb) and, from its files, the Linux tarball; see
+# .github/workflows/release.yml.
+[package.metadata.deb]
+name = "dictator"
+maintainer = "Sergey Golovin <golovinengineer@icloud.com>"
+copyright = "2026 Sergey Golovin"
+extended-description = """\
+Dictator edits a CANopen object dictionary in a plain-text project file, \
+imports CANopenEditor XDD, EDS and CanFestival .od files, and generates the \
+C object dictionary for the CANopen stack, EDS and Markdown docs. One binary \
+is the desktop window, the terminal UI and the command line."""
+revision = ""
+section = "devel"
+# Slint (winit, OpenGL) and the rfd portal load these at run time.
+depends = "$auto, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libwayland-egl1, libx11-6, libx11-xcb1, libxcb1, libxcursor1, libxi6, libegl1, libgl1, libdbus-1-3"
+recommends = "xdg-desktop-portal"
+assets = [
+    ["target/release/dictator", "usr/bin/", "755"],
+    ["assets/linux/io.github.golovinengineer.dictator.desktop", "usr/share/applications/", "644"],
+    ["assets/linux/dictator.xml", "usr/share/mime/packages/", "644"],
+    ["assets/icon/png/dictator-16.png", "usr/share/icons/hicolor/16x16/apps/io.github.golovinengineer.dictator.png", "644"],
+    ["assets/icon/png/dictator-24.png", "usr/share/icons/hicolor/24x24/apps/io.github.golovinengineer.dictator.png", "644"],
+    ["assets/icon/png/dictator-32.png", "usr/share/icons/hicolor/32x32/apps/io.github.golovinengineer.dictator.png", "644"],
+    ["assets/icon/png/dictator-48.png", "usr/share/icons/hicolor/48x48/apps/io.github.golovinengineer.dictator.png", "644"],
+    ["assets/icon/png/dictator-64.png", "usr/share/icons/hicolor/64x64/apps/io.github.golovinengineer.dictator.png", "644"],
+    ["assets/icon/png/dictator-128.png", "usr/share/icons/hicolor/128x128/apps/io.github.golovinengineer.dictator.png", "644"],
+    ["assets/icon/png/dictator-256.png", "usr/share/icons/hicolor/256x256/apps/io.github.golovinengineer.dictator.png", "644"],
+    ["assets/icon/png/dictator-512.png", "usr/share/icons/hicolor/512x512/apps/io.github.golovinengineer.dictator.png", "644"],
+    ["cmake/*.cmake", "usr/lib/cmake/Dictator/", "644"],
+]

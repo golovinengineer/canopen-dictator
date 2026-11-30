@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-dictator-project">
+    <comment>Dictator project</comment>
+    <!-- application/toml is new in shared-mime-info 2.2; Ubuntu 22.04 has 2.1. -->
+    <sub-class-of type="application/toml"/>
+    <sub-class-of type="text/plain"/>
+    <glob pattern="*.objdict"/>
+    <glob pattern="*.objdict.toml"/>
+  </mime-type>
+  <mime-type type="application/x-canfestival-od">
+    <comment>CanFestival object dictionary</comment>
+    <sub-class-of type="application/xml"/>
+    <glob pattern="*.od"/>
+  </mime-type>
+  <mime-type type="application/x-canopen-xdd">
+    <comment>CANopen XML device description</comment>
+    <sub-class-of type="application/xml"/>
+    <glob pattern="*.xdd"/>
+    <glob pattern="*.xdc"/>
+  </mime-type>
+  <mime-type type="application/x-canopen-eds">
+    <comment>CANopen electronic data sheet</comment>
+    <sub-class-of type="text/plain"/>
+    <glob pattern="*.eds"/>
+  </mime-type>
+</mime-info>

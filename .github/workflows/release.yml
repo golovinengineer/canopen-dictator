@@ -106,10 +106,62 @@ jobs:
           path: target/windows/Dictator-*
           if-no-files-found: error
 
+  # No tag check of its own, as for Windows. Built natively on Ubuntu 22.04,
+  # so the binary needs glibc 2.35: Ubuntu 22.04, Debian 12 or newer. The
+  # tarball holds the .deb's files under /usr, as a prefix.
+  linux:
+    name: Linux .deb and tarball (${{ matrix.arch }})
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            arch: amd64
+          - runner: ubuntu-22.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install fontconfig and cargo-deb
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends libfontconfig1-dev
+          cargo install cargo-deb --version 3.8.0 --locked
+
+      - name: Version
+        id: version
+        run: echo "version=$(cargo pkgid | sed 's/.*[#@]//')" >> "$GITHUB_OUTPUT"
+
+      - name: Build the .deb and the tarball
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          deb=$(cargo deb --locked)
+          name=dictator-$VERSION-linux-$ARCH
+          mkdir -p "target/linux/$name"
+          cp "$deb" target/linux/
+          dpkg-deb --fsys-tarfile "$deb" | tar -x -C "target/linux/$name" --strip-components=2 ./usr
+          tar -czf "target/linux/$name.tar.gz" --owner=0 --group=0 -C target/linux "$name"
+          cd target/linux
+          for file in "${deb##*/}" "$name.tar.gz"; do
+            sha256sum "$file" > "$file.sha256"
+          done
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dictator-${{ steps.version.outputs.version }}-linux-${{ matrix.arch }}
+          path: |
+            target/linux/*.deb
+            target/linux/*.tar.gz
+            target/linux/*.sha256
+          if-no-files-found: error
+
   # Release every file the build jobs uploaded.
   publish:
     name: GitHub Release
-    needs: [macos, windows]
+    needs: [macos, windows, linux]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:
@@ -163,6 +215,22 @@ jobs:
 
           The files are not signed yet: if SmartScreen says "Windows protected your
           PC", click **More info** → **Run anyway**.
+
+          ## Installing on Linux
+
+          Ubuntu 22.04 or Debian 12 and newer, x86-64 (`amd64`) or Arm64 (`arm64`).
+
+          Download `dictator_*_amd64.deb` or `dictator_*_arm64.deb` below and install it:
+          `sudo apt install ./dictator_*.deb`
+          That installs `dictator` (window, terminal UI and command line), puts
+          Dictator in the app menu, opens `.objdict` projects on a double click,
+          offers Dictator in Open With for `.od`, `.xdd`, `.xdc` and `.eds` files,
+          and makes `find_package(Dictator)` work in CMake.
+
+          On other distributions, unpack `dictator-*-linux-*.tar.gz` (`bin/`,
+          `lib/` and `share/`) into a prefix such as `~/.local`:
+          `tar -xzf dictator-*-linux-amd64.tar.gz --strip-components=1 -C ~/.local`,
+          then `update-mime-database ~/.local/share/mime` for the file types.
           EOF
           prerelease=()
           if [[ "$version" == *-* ]]; then prerelease=(--prerelease); fi

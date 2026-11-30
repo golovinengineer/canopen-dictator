@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Dictator
+GenericName=CANopen Object Dictionary Editor
+Comment=Edit CANopen object dictionaries and generate C code, EDS and docs
+Exec=dictator --gui %f
+Icon=io.github.golovinengineer.dictator
+Terminal=false
+Categories=Development;Electronics;
+Keywords=CANopen;CAN;CanFestival;EDS;XDD;
+MimeType=application/x-dictator-project;application/x-canfestival-od;application/x-canopen-xdd;application/x-canopen-eds;
