@@ -44,19 +44,20 @@ Name: "{autoprograms}\Dictator"; Filename: "{app}\dictatorw.exe"
 [Registry]
 Root: HKA; Subkey: "{code:EnvKey}"; ValueType: expandsz; ValueName: "Path"; ValueData: "{olddata};{app}"; Tasks: path; Check: NeedsAddPath
 ; .objdict is ours; PerceivedType keeps the preview pane and Open with Notepad.
-Root: HKA; Subkey: "Software\Classes\.objdict"; ValueType: string; ValueName: ""; ValueData: "Dictator.Project"; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\Classes\.objdict"; ValueType: string; ValueName: "PerceivedType"; ValueData: "text"; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\.objdict"; ValueType: string; ValueName: ""; ValueData: "Dictator.Project"; Flags: uninsdeletevalue uninsdeletekeyifempty
+Root: HKA; Subkey: "Software\Classes\.objdict"; ValueType: string; ValueName: "PerceivedType"; ValueData: "text"; Flags: uninsdeletevalue uninsdeletekeyifempty
 Root: HKA; Subkey: "Software\Classes\Dictator.Project"; ValueType: string; ValueName: ""; ValueData: "Dictator project"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\Dictator.Project\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\dictatorw.exe,0"
 Root: HKA; Subkey: "Software\Classes\Dictator.Project\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\dictatorw.exe"" ""%1"""
 ; The files Dictator imports only get it in Open With.
-Root: HKA; Subkey: "Software\Classes\.od\OpenWithProgids"; ValueType: string; ValueName: "Dictator.Project"; ValueData: ""; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\Classes\.xdd\OpenWithProgids"; ValueType: string; ValueName: "Dictator.Project"; ValueData: ""; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\Classes\.xdc\OpenWithProgids"; ValueType: string; ValueName: "Dictator.Project"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\.od\OpenWithProgids"; ValueType: string; ValueName: "Dictator.Project"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty
+Root: HKA; Subkey: "Software\Classes\.xdd\OpenWithProgids"; ValueType: string; ValueName: "Dictator.Project"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty
+Root: HKA; Subkey: "Software\Classes\.xdc\OpenWithProgids"; ValueType: string; ValueName: "Dictator.Project"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty
 
 [Run]
 ; dictator cmake writes to the user's profile: for all users, it registers
-; the package for the user who ran the installer.
+; the package for the user who ran the installer, and the uninstaller removes
+; it for the user who uninstalls.
 Filename: "{app}\dictator.exe"; Parameters: "cmake install"; Flags: runhidden runasoriginaluser; Tasks: cmake
 
 [UninstallRun]
