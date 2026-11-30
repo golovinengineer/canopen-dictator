@@ -371,9 +371,11 @@ There are three ways to make the module available:
 
 - **`dictator cmake install`**, once per user, however Dictator was
   installed. It writes the package to `~/Library/Application
-  Support/dictator/cmake` on macOS (`$XDG_DATA_HOME/dictator/cmake`, by
-  default `~/.local/share/dictator/cmake`, elsewhere) and registers it in
-  CMake's user package registry (`~/.cmake/packages/Dictator`), so a plain
+  Support/dictator/cmake` on macOS, `%LOCALAPPDATA%\dictator\cmake` on
+  Windows and `$XDG_DATA_HOME/dictator/cmake` (by default
+  `~/.local/share/dictator/cmake`) elsewhere, and registers it in CMake's user
+  package registry (`~/.cmake/packages/Dictator`, on Windows the registry key
+  `HKEY_CURRENT_USER\Software\Kitware\CMake\Packages\Dictator`), so a plain
   `find_package(Dictator)` works in any project, without `-D` flags or sudo.
   The installed package runs the binary that installed it, wherever it is
   and whatever is on `PATH`, unless `DICTATOR_EXECUTABLE` is set; run it

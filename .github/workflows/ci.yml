@@ -55,6 +55,26 @@ jobs:
           & "$bin\editbin.exe" /nologo /SUBSYSTEM:WINDOWS target\debug\dictatorw.exe
           if (-not (& "$bin\dumpbin.exe" /headers target\debug\dictatorw.exe | Select-String 'subsystem \(Windows GUI\)')) { exit 1 }
           if (& "$bin\dumpbin.exe" /dependents target\debug\dictatorw.exe | Select-String 'VCRUNTIME') { exit 1 }
+      # Visual Studio with clang-cl: cl.exe rejects co_stack's __attribute__((weak)).
+      # Build paths as D:/..., as CMake prints them.
+      - name: CMake test project (Visual Studio, clang-cl)
+        shell: bash
+        run: tests/cmake/run.sh "$PWD/target/debug/dictator.exe" "$(cygpath -m "$RUNNER_TEMP")/cmake-vs" -T ClangCL
+      - name: CMake test project via dictator cmake install
+        shell: bash
+        run: |
+          set -eu
+          temp=$(cygpath -m "$RUNNER_TEMP")
+          dictator="$PWD/target/debug/dictator.exe"
+          "$dictator" cmake install
+          cmake -S tests/cmake -B "$temp/cmake-installed" -T ClangCL
+          cmake --build "$temp/cmake-installed"
+          "$dictator" cmake uninstall
+          if cmake -S tests/cmake -B "$temp/cmake-uninstalled" >"$temp/uninstalled.log" 2>&1; then
+            echo "FAIL: find_package(Dictator) still works after uninstall" >&2
+            exit 1
+          fi
+          grep 'provided by "Dictator"' "$temp/uninstalled.log" || { cat "$temp/uninstalled.log"; exit 1; }
       - uses: actions/upload-artifact@v7
         with:
           name: windows
