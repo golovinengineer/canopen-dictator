@@ -1,8 +1,8 @@
 name: Release
 
-# A pushed tag vX.Y.Z builds Dictator.app and publishes a GitHub Release.
-# Run by hand (workflow_dispatch), it only builds and uploads the zip as an
-# Actions artifact: a dry run.
+# A pushed tag vX.Y.Z builds the files of each platform, uploads them as
+# Actions artifacts and publishes them all in one GitHub Release. Run by hand
+# (workflow_dispatch), it only builds and uploads the artifacts: a dry run.
 
 on:
   push:
@@ -22,8 +22,6 @@ jobs:
     # Xcode 26's actool can't open it, and the macos-26 image has only
     # Xcode 26. The xcode-27 image (macOS 27) has Xcode 27.
     runs-on: xcode-27
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v7
       - name: Select the newest Xcode 27
@@ -50,22 +48,36 @@ jobs:
       - name: Build Dictator.app
         run: scripts/bundle-macos.sh
 
-      - name: Upload artifact (dry run)
-        if: github.ref_type != 'tag'
-        uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7
         with:
           name: Dictator-${{ steps.version.outputs.version }}-macos-universal
           path: |
             target/bundle/*.dmg
             target/bundle/*.zip
             target/bundle/*.sha256
+          if-no-files-found: error
 
+  # Release every file the build jobs uploaded.
+  publish:
+    name: GitHub Release
+    needs: macos
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
       - name: Publish GitHub Release
-        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.version }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
         run: |
+          version=${TAG#v}
+          # One "Installing on ..." section per platform.
           cat > notes.md <<'EOF'
           ## Installing on macOS
 
@@ -87,19 +99,19 @@ jobs:
           `sudo mkdir -p /usr/local/bin && sudo ln -sf /Applications/Dictator.app/Contents/MacOS/dictator /usr/local/bin/dictator`
           EOF
           prerelease=()
-          if [[ "$VERSION" == *-* ]]; then prerelease=(--prerelease); fi
-          gh release create "$GITHUB_REF_NAME" \
-            --title "Dictator $VERSION" \
+          if [[ "$version" == *-* ]]; then prerelease=(--prerelease); fi
+          gh release create "$TAG" \
+            --title "Dictator $version" \
             --notes-file notes.md --generate-notes \
             "${prerelease[@]}" \
-            target/bundle/*.dmg target/bundle/*.zip target/bundle/*.sha256
+            dist/*
 
   # Point the cask in golovinengineer/homebrew-tap at the new release. Needs
   # the secret HOMEBREW_TAP_TOKEN (fine-grained token, contents read/write on
   # that repository only); without it the job only leaves a notice.
   homebrew:
     name: Homebrew tap
-    needs: macos
+    needs: publish
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     steps:
@@ -134,7 +146,7 @@ jobs:
   # crate by building it, and the Slint window needs system libraries on Linux.
   crates-io:
     name: crates.io
-    needs: macos
+    needs: publish
     if: github.ref_type == 'tag'
     runs-on: macos-latest
     permissions:
