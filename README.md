@@ -514,6 +514,8 @@ sub = [
   explicitly.
 - Defaults and limits are strings, so `0x22000508` and `$NODEID+0x180` stay
   as you typed them.
+- `node_name` prefixes the generated C names (`<name>_Data`, …), so the C
+  export needs it to be a C identifier.
 
 The format is documented at the top of
 [`crates/canopen-dictator-core/src/project.rs`](crates/canopen-dictator-core/src/project.rs),

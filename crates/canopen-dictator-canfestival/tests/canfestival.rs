@@ -32,3 +32,17 @@ fn unicode_string_object_is_named_and_can_be_disabled() {
     od.objects.get_mut(&0x200D).unwrap().disabled = true;
     gen_c::generate(&od, "ObjDict.h").unwrap();
 }
+
+/// The node name prefixes every C name, so it must be a C identifier.
+#[test]
+fn node_name_must_be_a_c_identifier() {
+    let mut od = common::canfestival_project();
+    for name in ["", "My Node", "1Node", "Nodé"] {
+        od.canfestival.node_name = name.into();
+        let err = gen_c::generate(&od, "ObjDict.h").unwrap_err().to_string();
+        assert!(err.contains(&format!("node name {name:?}")), "{err}");
+        assert!(err.contains("`node_name` in the project file"), "{err}");
+    }
+    od.canfestival.node_name = "_Node1".into();
+    gen_c::generate(&od, "ObjDict.h").unwrap();
+}

@@ -663,7 +663,7 @@ impl Editor {
                 "node_name",
                 "Node name",
                 c.node_name.clone(),
-                "Prefix of generated symbols, e.g. <name>_Data",
+                "C identifier, prefix of generated symbols, e.g. <name>_Data",
             ),
             field(
                 "node_id",

@@ -499,6 +499,16 @@ fn particular_parameters(node: &CfNode, contents: &mut BTreeMap<u16, String>) {
 
 pub fn generate_from_node(node: &CfNode, header_name: &str) -> Result<(String, String)> {
     let n = node.name.as_str();
+    if !n.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+        || !n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+    {
+        bail!(
+            "The CanFestival node name {n:?} prefixes the generated C names, so it must \
+             be a C identifier: ASCII letters, digits and `_`, not starting with a digit. \
+             Set it in the CanFestival C generator settings (or `node_name` in the \
+             project file)."
+        );
+    }
     let device_type = match node.node_type {
         NodeType::Slave => "DEVICE_TYPE_SLAVE",
         NodeType::Master => "DEVICE_TYPE_MASTER",
