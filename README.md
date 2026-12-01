@@ -339,10 +339,12 @@ dictionary without generating anything.
 (built with `--no-default-features`, so no GUI or terminal libraries),
 caches it, puts `dictator` on `PATH` and runs `dictator cmake install`, so a
 CMake build's `find_package(Dictator)` needs no hints (see
-[Using with CMake](#using-with-cmake)). It builds with the runner's Rust
-toolchain, which GitHub's Linux and macOS runners have. Pinned to a release
-tag it installs that version from crates.io; `version: X.Y.Z` picks another
-(0.2.0 or newer), and any other ref builds the action's own source.
+[Using with CMake](#using-with-cmake)). Pinned to a release tag it installs
+that version; `version: X.Y.Z` picks another (0.2.0 or newer), and any other
+ref builds the action's own source. On Linux x86_64 and aarch64 runners,
+0.4.0 or newer comes as the release's static binary, checked against its
+SHA-256; otherwise the runner's Rust toolchain builds it, which GitHub's
+Linux and macOS runners have.
 
 ```yaml
 name: object dictionary
