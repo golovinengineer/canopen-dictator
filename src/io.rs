@@ -7,8 +7,9 @@ use std::path::Path;
 use anyhow::{Context, Result, anyhow, bail};
 
 use canopen_dictator_canfestival as canfestival;
+use canopen_dictator_canopennode::xdd;
 use canopen_dictator_core::model::ObjectDictionary;
-use canopen_dictator_core::{eds, export, project, xdd};
+use canopen_dictator_core::{eds, export, project};
 
 /// File extensions (lowercase) that are imported rather than opened.
 #[cfg(any(feature = "gui", feature = "tui"))]

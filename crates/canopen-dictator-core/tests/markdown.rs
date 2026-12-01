@@ -22,7 +22,7 @@ fn stable(text: &str) -> Vec<String> {
 
 #[test]
 fn docs_match_canopeneditor_export() {
-    let od = common::sample_xdd();
+    let od = common::sample_project();
     let ours = stable(&markdown::generate(&od, "example.xdd"));
     let theirs = stable(&common::read_asset("example.md"));
     for (n, (x, y)) in ours.iter().zip(theirs.iter()).enumerate() {

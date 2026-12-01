@@ -1,6 +1,6 @@
 [package]
 name = "canopen-dictator-core"
-description = "CANopen object dictionary model, project file, XDD and EDS import, EDS and Markdown export"
+description = "CANopen object dictionary model, project file, EDS import, EDS and Markdown export"
 license = "MIT OR Apache-2.0"
 version.workspace = true
 edition.workspace = true
@@ -10,5 +10,4 @@ keywords = ["canopen", "can", "object-dictionary", "eds"]
 
 [dependencies]
 anyhow.workspace = true
-roxmltree.workspace = true
 toml = "1.2.1"

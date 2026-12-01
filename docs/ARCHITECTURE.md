@@ -22,7 +22,7 @@ project file and export EDS, CanFestival-compatible C and Markdown docs.
 | CanFestival settings (node name/id/type, callbacks, save flags) are first-class project fields | XDD has no place for them |
 | Callbacks default to off | CanFestival's own default; enabled per object |
 | Exports use the project's `created` time for creation *and* modification | Re-exporting an unchanged project gives byte-identical files |
-| Workspace of three crates; `canopen-dictator-canfestival` is LGPL-2.1-or-later, the rest MIT OR Apache-2.0 | The C generator is a port of LGPL CanFestival code and cannot be relicensed; keeping it in its own crate leaves everything else permissive |
+| Workspace of four crates; `canopen-dictator-canfestival` is LGPL-2.1-or-later, the rest MIT OR Apache-2.0 | The C generator is a port of LGPL CanFestival code and cannot be relicensed; keeping it in its own crate leaves everything else permissive. CANopenNode and CANopenEditor formats live in `canopen-dictator-canopennode`; `canopen-dictator-core` keeps the model, the project file and the tool-neutral exports |
 | Slint used under its Royalty-free License 2.0, attribution via `AboutSlint` in the About dialog | Desktop use is free under any app licence; the GPLv3 option would force GPL on the whole binary |
 
 ## Notes
@@ -72,8 +72,8 @@ sign; a CONST sub of a mapped record gets one `const CONSTSTORE`, not two.
 
 ### XDD import
 
-Each object is joined from `CANopenObjectList` and `parameterList` via
-`uniqueIDRef`. A parameter has either a `<description>` or a `<label>`; the
+In `crates/canopen-dictator-canopennode`. Each object is joined from
+`CANopenObjectList` and `parameterList` via `uniqueIDRef`. A parameter has either a `<description>` or a `<label>`; the
 label only repeats the name and is ignored. CANopenEditor writes OCTET_STRING
 and DOMAIN alike as `BITSTRING` and tells them apart by the default value;
 the import does the same (with a default: OCTET_STRING). More CANopenEditor

@@ -18,11 +18,6 @@ pub fn read_asset(name: &str) -> String {
     std::fs::read_to_string(asset(name)).unwrap()
 }
 
-/// The example as imported from the CANopenEditor XDD.
-pub fn sample_xdd() -> ObjectDictionary {
-    canopen_dictator_core::xdd::load(&asset("example.xdd")).unwrap()
-}
-
 /// The checked-in project as the CanFestival references were made from it:
 /// CanFestival settings included, and the two objects CanFestival cannot
 /// take left out (UNICODE_STRING 0x200D; DOMAIN 0x200E has no initial

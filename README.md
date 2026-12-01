@@ -562,7 +562,8 @@ cargo run -- --gui path/to/project    # the window (a plain `cargo run` in a ter
 | Crate | Contents | Licence |
 | --- | --- | --- |
 | `canopen-dictator` (repository root) | GUI, terminal UI and command line (the `dictator` binary) | MIT OR Apache-2.0 |
-| `crates/canopen-dictator-core` | model, project file, editing session, XDD and EDS import, EDS and Markdown export | MIT OR Apache-2.0 |
+| `crates/canopen-dictator-core` | model, project file, editing session, EDS import, EDS and Markdown export | MIT OR Apache-2.0 |
+| `crates/canopen-dictator-canopennode` | CANopenNode and CANopenEditor formats: XDD import | MIT OR Apache-2.0 |
 | `crates/canopen-dictator-canfestival` | CanFestival C generator, `.od` import and export, a port of CanFestival `objdictgen` | LGPL-2.1-or-later |
 
 Both front ends drive the same editing session
@@ -594,6 +595,9 @@ Laurent Bessard) and is licensed under the
 [GNU LGPL 2.1 or later](crates/canopen-dictator-canfestival/COPYING).
 A `dictator` binary contains both, so whoever distributes one also takes on
 the LGPL obligations for that crate: provide its source and allow relinking.
+Support for CANopenEditor's formats (XDD, and its EDS and Markdown layout)
+is written from the file formats and from files CANopenEditor produced, not
+from CANopenEditor's (GPL) source.
 
 The GUI uses [Slint](https://slint.dev) under the Slint Royalty-free License
 2.0. The `AboutSlint` widget in the app's About dialog meets its attribution
