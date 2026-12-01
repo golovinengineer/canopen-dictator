@@ -108,3 +108,34 @@ fn check_fails_on_values_that_wont_export() {
     }
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn export_prefix_replaces_the_node_name() {
+    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/example/example.od");
+    let dir = std::env::temp_dir().join(format!("dictator-cli-prefix-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let c = dir.join("NodeB.c");
+    let export = |prefix: &str| {
+        Command::new(env!("CARGO_BIN_EXE_dictator"))
+            .arg("export")
+            .arg(&project)
+            .arg("--c")
+            .arg(&c)
+            .args(["--prefix", prefix])
+            .output()
+            .unwrap()
+    };
+
+    let out = export("NodeB");
+    assert!(out.status.success(), "{out:?}");
+    let h = std::fs::read_to_string(dir.join("NodeB.h")).unwrap();
+    assert!(h.contains("extern CO_Data NodeB_Data;"), "{h}");
+    assert!(!h.contains("ExampleDevice"), "{h}");
+
+    let out = export("1Node");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success(), "{:?}", out.status);
+    assert!(stderr.contains(r#"node name "1Node""#), "{stderr}");
+    assert!(stderr.contains("`--prefix`"), "{stderr}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}

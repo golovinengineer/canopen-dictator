@@ -68,7 +68,9 @@ imported an EDS, and that import, not the templates, decides most names:
 
 Deliberate differences from the Python tool: decimal defaults with a leading
 zero are not read as octal; a negative default of a VAR below 0x2000 keeps its
-sign; a CONST sub of a mapped record gets one `const CONSTSTORE`, not two.
+sign; a CONST sub of a mapped record gets one `const CONSTSTORE`, not two;
+the callback table of an object at 0x2000–0xBFFF carries the node name
+(`<node>_<Object>_callbacks`), so two nodes from one project link together.
 
 ### XDD import
 

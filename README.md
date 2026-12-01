@@ -51,8 +51,9 @@ Dictator aims to be one editor for all of them:
   targets [co_stack](https://github.com/RoboticsHardwareSolutions/co_stack),
   a CanFestival fork that diverged from CanFestival 3.x, and its output is
   token-identical to that fork's `gen_cfile`, so firmware symbol names don't
-  change when you switch. CANopenNode v4 `OD.c`/`OD.h` is next, then current
-  upstream [CanFestival](https://github.com/beremiz/canfestival), reworked in
+  change when you switch (only the callback tables of objects 0x2000–0xBFFF,
+  which aren't in the header, get the node name too). CANopenNode v4
+  `OD.c`/`OD.h` is next, then current upstream [CanFestival](https://github.com/beremiz/canfestival), reworked in
   2026 with DCF project files.
 - **Not tied to one stack.** The same project generates code for each
   supported stack, so a team moving a device from one stack to another can
@@ -317,7 +318,7 @@ complete paths with `Tab` and expand `~`.
 ## Command line
 
 ```
-dictator export PROJECT [--c FILE.c] [--od FILE.od] [--eds FILE.eds] [--md FILE.md] [--strict]
+dictator export PROJECT [--c FILE.c] [--od FILE.od] [--eds FILE.eds] [--md FILE.md] [--prefix NAME] [--strict]
 dictator check PROJECT [--strict]
 dictator import FILE.xdd|FILE.eds|FILE.od OUT.objdict
 dictator cmake install | uninstall | dir
@@ -326,7 +327,9 @@ dictator --version
 ```
 
 `export` writes every requested file in one run, and `--c` writes the
-matching `.h` next to the `.c`. Importing a `.od` can give warnings about
+matching `.h` next to the `.c`. `--prefix` replaces the project's
+`node_name` for that export: the C names become `NAME_Data`, … (and the
+`.od` gets that node name). Importing a `.od` can give warnings about
 what could not be carried over; with `--strict` they make `export` fail
 without writing anything, so a build stops on them. `check` loads the
 project as `export` does and writes nothing: it fails on values that don't
@@ -446,6 +449,18 @@ target_link_libraries(firmware PRIVATE od)
 regenerated only when the project file or the `dictator` binary changes,
 always with `--strict`. `EDS` and `MARKDOWN` paths are relative to the current
 build directory; `cmake --build build --target od_docs` writes them.
+
+`PREFIX <name>` replaces the project's `node_name` as the C name prefix
+(`--prefix`). Two nodes in one firmware can share a project; the node id is
+set at run time with `setNodeId`, so nothing else differs:
+
+```cmake
+dictator_add_object_dictionary(node_a PROJECT device.objdict STACK canfestival
+    NAME NodeA PREFIX NodeA LINK canfestival)   # NodeA.h, NodeA_Data
+dictator_add_object_dictionary(node_b PROJECT device.objdict STACK canfestival
+    NAME NodeB PREFIX NodeB LINK canfestival)   # NodeB.h, NodeB_Data
+target_link_libraries(firmware PRIVATE node_a node_b)
+```
 
 The module runs `DICTATOR_EXECUTABLE` if set, else `dictator` from `PATH`.
 A version given to `find_package` is checked against `dictator --version`.

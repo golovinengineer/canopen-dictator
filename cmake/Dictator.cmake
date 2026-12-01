@@ -7,6 +7,8 @@
 #       PROJECT  <file>          # .objdict (or .objdict.toml), .xdd, .eds or .od
 #       STACK    canfestival
 #       NAME     <name>          # <name>.c / <name>.h
+#       [PREFIX  <prefix>]       # C name prefix (<prefix>_Data), instead of
+#                                # the project's node name
 #       [LINK    <targets>...]   # the stack's headers, linked PUBLIC
 #       [EDS     <file>]         # these two are built by <target>_docs;
 #       [MARKDOWN <file>])       # relative paths are in the current build directory
@@ -18,7 +20,7 @@ include_guard(GLOBAL)
 find_program(DICTATOR_EXECUTABLE dictator)
 
 function(dictator_add_object_dictionary target)
-  cmake_parse_arguments(PARSE_ARGV 1 arg "" "PROJECT;STACK;NAME;EDS;MARKDOWN" "LINK")
+  cmake_parse_arguments(PARSE_ARGV 1 arg "" "PROJECT;STACK;NAME;PREFIX;EDS;MARKDOWN" "LINK")
   if(arg_UNPARSED_ARGUMENTS)
     message(FATAL_ERROR "dictator_add_object_dictionary: unknown arguments ${arg_UNPARSED_ARGUMENTS}")
   endif()
@@ -36,9 +38,13 @@ function(dictator_add_object_dictionary target)
 
   get_filename_component(project "${arg_PROJECT}" ABSOLUTE)
   set(dir "${CMAKE_CURRENT_BINARY_DIR}/${target}")
+  set(prefix)
+  if(DEFINED arg_PREFIX)
+    set(prefix --prefix "${arg_PREFIX}")
+  endif()
   add_custom_command(
     OUTPUT "${dir}/${arg_NAME}.c" "${dir}/${arg_NAME}.h"
-    COMMAND "${DICTATOR_EXECUTABLE}" export "${project}" --c "${dir}/${arg_NAME}.c" --strict
+    COMMAND "${DICTATOR_EXECUTABLE}" export "${project}" --c "${dir}/${arg_NAME}.c" ${prefix} --strict
     DEPENDS "${project}" "${DICTATOR_EXECUTABLE}"
     COMMENT "Generating ${arg_NAME}.c from ${arg_PROJECT}"
     VERBATIM)

@@ -32,12 +32,24 @@ pub fn canfestival_project() -> ObjectDictionary {
 
 /// Compare generated C with raw gen_cfile output. Only the token stream is
 /// comparable (formatting differs). The reference's header comment, which
-/// names gen_cfile, is swapped for Dictator's, and two gen_cfile bugs that
+/// names gen_cfile, is swapped for Dictator's, and three gen_cfile bugs that
 /// Dictator deliberately does not copy are undone in it: `0x-64` for a
-/// negative number (not valid C) and a doubled `const CONSTSTORE`.
+/// negative number (not valid C), a doubled `const CONSTSTORE`, and a mapped
+/// object's callback table named without the node name (`Demo_boolean_callbacks`).
 pub fn assert_same_tokens(ours: &str, theirs: &str, what: &str) {
     let squash = |t: &str| t.chars().filter(|c| !c.is_whitespace()).collect::<String>();
-    let theirs = squash(theirs)
+    let mut prefixed = String::new();
+    for (i, piece) in theirs.split(' ').enumerate() {
+        if i > 0 {
+            prefixed.push(' ');
+        }
+        let ident = piece.trim_end_matches(|c: char| !c.is_ascii_alphanumeric() && c != '_');
+        if ident.ends_with("_callbacks") && !ident.starts_with("ExampleDevice_") {
+            prefixed.push_str("ExampleDevice_");
+        }
+        prefixed.push_str(piece);
+    }
+    let theirs = squash(&prefixed)
         .replace(
             "/*Filegeneratedbygen_cfile.py.Shouldnotbemodified.*/",
             "/*GeneratedbyDictator.Donotedit.*/",
