@@ -166,9 +166,24 @@ The files are not signed yet, so SmartScreen may stop the first start with
 
 ### Linux
 
-Ubuntu 22.04, Debian 12 and newer, on x86-64 (`amd64`) or Arm64 (`arm64`):
-download `dictator_<version>_amd64.deb` or `dictator_<version>_arm64.deb`
-from [Releases](https://github.com/golovinengineer/canopen-dictator/releases)
+Ubuntu 22.04, Debian 12 and newer, on x86-64 (`amd64`) or Arm64 (`arm64`),
+from the [APT repository](https://github.com/golovinengineer/apt):
+
+```sh
+sudo wget -qO /etc/apt/keyrings/dictator.asc https://golovinengineer.github.io/apt/dictator.asc
+sudo tee /etc/apt/sources.list.d/dictator.sources > /dev/null <<'END'
+Types: deb
+URIs: https://golovinengineer.github.io/apt
+Suites: stable
+Components: main
+Signed-By: /etc/apt/keyrings/dictator.asc
+END
+sudo apt update && sudo apt install dictator
+```
+
+`apt upgrade` then picks up new releases. Or download
+`dictator_<version>_amd64.deb` or `dictator_<version>_arm64.deb` from
+[Releases](https://github.com/golovinengineer/canopen-dictator/releases)
 and install it with apt, which also installs the libraries it needs:
 
 ```sh
