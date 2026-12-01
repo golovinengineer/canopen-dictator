@@ -3,9 +3,10 @@ description: Install the dictator command line (no GUI or terminal UI) and its C
 inputs:
   version:
     description: >-
-      canopen-dictator version to install from crates.io (X.Y.Z, 0.2.0 or
-      newer). Default: the action's own tag vX.Y.Z; any other ref builds the
-      action's own source.
+      canopen-dictator version to install (X.Y.Z, 0.2.0 or newer): on Linux
+      the release's binary (0.4.0 or newer), otherwise built from crates.io.
+      Default: the action's own tag vX.Y.Z; any other ref builds the action's
+      own source.
     required: false
     default: ""
 runs:
@@ -45,6 +46,27 @@ runs:
       env:
         VERSION: ${{ steps.resolve.outputs.version }}
       run: |
+        case "${VERSION:+$RUNNER_OS-$RUNNER_ARCH}" in
+          Linux-X64) cpu=x86_64 ;;
+          Linux-ARM64) cpu=aarch64 ;;
+        esac
+        if [[ -n "$cpu" ]]; then
+          name=dictator-$VERSION-cli-linux-$cpu
+          url=https://github.com/golovinengineer/canopen-dictator/releases/download/v$VERSION/$name.tar.gz
+          cd "$RUNNER_TEMP"
+          # 404: no binary for this version (older than 0.4.0), build it below.
+          code=$(curl -sSL --retry 3 -o "$name.tar.gz.sha256" -w '%{http_code}' "$url.sha256")
+          if [[ "$code" == 200 ]]; then
+            curl -fsSL --retry 3 -o "$name.tar.gz" "$url"
+            sha256sum -c "$name.tar.gz.sha256"
+            mkdir -p dictator/bin
+            tar -xzf "$name.tar.gz" -C dictator/bin --strip-components=1 "$name/dictator"
+            exit 0
+          elif [[ "$code" != 404 ]]; then
+            echo "::error::$url.sha256: HTTP $code"
+            exit 1
+          fi
+        fi
         if [[ -n "$VERSION" ]]; then
           cargo install canopen-dictator --version "$VERSION" --locked --no-default-features --root "$RUNNER_TEMP/dictator"
         else
