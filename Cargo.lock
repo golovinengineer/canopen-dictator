@@ -706,7 +706,7 @@ dependencies = [
 
 [[package]]
 name = "canopen-dictator"
-version = "0.4.0"
+version = "0.4.99"
 dependencies = [
  "anyhow",
  "block2 0.6.2",
@@ -726,7 +726,7 @@ dependencies = [
 
 [[package]]
 name = "canopen-dictator-canfestival"
-version = "0.4.0"
+version = "0.4.99"
 dependencies = [
  "anyhow",
  "canopen-dictator-core",
@@ -735,7 +735,7 @@ dependencies = [
 
 [[package]]
 name = "canopen-dictator-core"
-version = "0.4.0"
+version = "0.4.99"
 dependencies = [
  "anyhow",
  "roxmltree",
