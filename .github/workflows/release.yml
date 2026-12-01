@@ -108,20 +108,25 @@ jobs:
 
   # No tag check of its own, as for Windows. Built natively on Ubuntu 22.04,
   # so the binary needs glibc 2.35: Ubuntu 22.04, Debian 12 or newer. The
-  # tarball holds the .deb's files under /usr, as a prefix.
+  # tarball holds the .deb's files under /usr, as a prefix. The cli tarball
+  # holds the command line alone, linked statically with musl: any distribution.
   linux:
-    name: Linux .deb and tarball (${{ matrix.arch }})
+    name: Linux .deb and tarballs (${{ matrix.arch }})
     strategy:
       matrix:
         include:
           - runner: ubuntu-22.04
             arch: amd64
+            cpu: x86_64
           - runner: ubuntu-22.04-arm
             arch: arm64
+            cpu: aarch64
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.cpu }}-unknown-linux-musl
       - uses: Swatinem/rust-cache@v2
 
       - name: Install fontconfig and cargo-deb
@@ -148,6 +153,21 @@ jobs:
           for file in "${deb##*/}" "$name.tar.gz"; do
             sha256sum "$file" > "$file.sha256"
           done
+
+      - name: Build the cli tarball
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          CPU: ${{ matrix.cpu }}
+        run: |
+          target=$CPU-unknown-linux-musl
+          cargo build --release --locked --no-default-features --target "$target"
+          file "target/$target/release/dictator" | grep -Eq 'static(ally|-pie) linked'
+          name=dictator-$VERSION-cli-linux-$CPU
+          mkdir -p "target/linux/$name"
+          cp "target/$target/release/dictator" LICENSE-MIT LICENSE-APACHE crates/canopen-dictator-canfestival/COPYING "target/linux/$name/"
+          tar -czf "target/linux/$name.tar.gz" --owner=0 --group=0 -C target/linux "$name"
+          cd target/linux
+          sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"
 
       - uses: actions/upload-artifact@v7
         with:
@@ -227,10 +247,14 @@ jobs:
           offers Dictator in Open With for `.od`, `.xdd`, `.xdc` and `.eds` files,
           and makes `find_package(Dictator)` work in CMake.
 
-          On other distributions, unpack `dictator-*-linux-*.tar.gz` (`bin/`,
-          `lib/` and `share/`) into a prefix such as `~/.local`:
+          On other distributions, unpack `dictator-*-linux-amd64.tar.gz` or
+          `…-arm64.tar.gz` (`bin/`, `lib/` and `share/`) into a prefix such as `~/.local`:
           `tar -xzf dictator-*-linux-amd64.tar.gz --strip-components=1 -C ~/.local`,
           then `update-mime-database ~/.local/share/mime` for the file types.
+
+          For CI, containers and headless machines on any distribution, Alpine
+          included: `dictator-*-cli-linux-x86_64.tar.gz` and `…-aarch64.tar.gz`
+          hold the command line alone, linked statically.
           EOF
           prerelease=()
           if [[ "$version" == *-* ]]; then prerelease=(--prerelease); fi
