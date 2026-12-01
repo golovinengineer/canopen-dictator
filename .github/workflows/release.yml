@@ -353,60 +353,10 @@ jobs:
     needs: publish
     # Prereleases stay out of the stable suite.
     if: github.ref_type == 'tag' && !contains(github.ref_name, '-')
-    # Each run force-pushes a clone of main; two at once would drop a version.
-    concurrency: apt-repository
-    runs-on: ubuntu-latest
-    steps:
-      - name: Update pool/ and dists/stable/
-        env:
-          APT_TOKEN: ${{ secrets.APT_REPO_TOKEN }}
-          SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-          REPO: ${{ github.repository }}
-        run: |
-          if [[ -z "$APT_TOKEN" ]]; then
-            echo "::notice::APT_REPO_TOKEN is not set; the APT repository was not updated"
-            exit 0
-          fi
-          version=${TAG#v}
-          [[ $version =~ ^[0-9]+(\.[0-9]+)+(-[0-9A-Za-z.]+)?$ ]] || { echo "::error::bad version: $version"; exit 1; }
-          git clone --depth 1 "https://x-access-token:$APT_TOKEN@github.com/golovinengineer/apt.git" apt
-          cd apt
-          pool=pool/main/d/dictator
-          gh release download "$TAG" -R "$REPO" -p 'dictator_*.deb' -D "$pool" --clobber
-          if [[ -z $(git status --porcelain) ]]; then
-            echo "The repository already has $version"
-            exit 0
-          fi
-          for old in $(printf '%s\n' "$pool"/*.deb | sed -E 's/.*dictator_([^_]+)_.*/\1/' | sort -uV | head -n -3); do
-            rm "$pool/dictator_${old}_"*.deb
-          done
-          rm -rf dists
-          for arch in amd64 arm64; do
-            mkdir -p "dists/stable/main/binary-$arch"
-            apt-ftparchive --arch "$arch" packages pool > "dists/stable/main/binary-$arch/Packages"
-            gzip -9k "dists/stable/main/binary-$arch/Packages"
-          done
-          apt-ftparchive release \
-            -o APT::FTPArchive::Release::Origin=Dictator \
-            -o APT::FTPArchive::Release::Suite=stable \
-            -o APT::FTPArchive::Release::Codename=stable \
-            -o APT::FTPArchive::Release::Components=main \
-            -o APT::FTPArchive::Release::Architectures="amd64 arm64" \
-            dists/stable > "$RUNNER_TEMP/Release"
-          mv "$RUNNER_TEMP/Release" dists/stable/Release
-          GNUPGHOME=$(mktemp -d)
-          export GNUPGHOME
-          gpg --batch --import <<< "$SIGNING_KEY"
-          gpg --batch --clearsign -o dists/stable/InRelease dists/stable/Release
-          gpg --batch --detach-sign --armor -o dists/stable/Release.gpg dists/stable/Release
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -q --orphan release
-          git add -A
-          git commit -qm "dictator $version"
-          git push --force origin release:main
+    uses: ./.github/workflows/apt.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets: inherit
 
   # Publish the three crates. crates.io trusts this workflow (Trusted
   # Publishing, set up per crate), so the job gets a short-lived token from
