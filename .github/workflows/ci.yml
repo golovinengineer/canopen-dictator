@@ -33,6 +33,61 @@ jobs:
       - name: Test
         run: cargo test --workspace --locked
 
+  # Every commit of a pull request must build and pass on its own (git bisect).
+  # The other jobs test the last one; this one tests the earlier ones.
+  commits:
+    name: Commits
+    if: github.event_name == 'pull_request'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - name: No fixup or merge commits
+        id: range
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          range=$BASE_SHA..$HEAD_SHA
+          bad=$(git log --merges --format='::error::%h merge commit: %s' "$range";
+                git log --no-merges --format='::error::%h %s' "$range" | grep -E '^::error::[0-9a-f]+ (fixup|squash|amend)!' || true)
+          if [ -n "$bad" ]; then
+            echo "$bad"
+            exit 1
+          fi
+          echo "earlier=$(git rev-list --reverse "$range" | sed '$d' | xargs)" >>"$GITHUB_OUTPUT"
+      - if: steps.range.outputs.earlier != ''
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      # The macos job's cache from main, not saved back: an older commit's
+      # build must not replace it.
+      - if: steps.range.outputs.earlier != ''
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: macos
+          save-if: false
+      - name: Earlier commits (fmt, clippy, test)
+        if: steps.range.outputs.earlier != ''
+        env:
+          EARLIER: ${{ steps.range.outputs.earlier }}
+        run: |
+          for sha in $EARLIER; do
+            git checkout -q "$sha"
+            commit=$(git log -1 --format='%h %s')
+            echo "::group::$commit"
+            if ! { cargo fmt --all --check &&
+                   cargo clippy --workspace --all-targets --locked -- -D warnings &&
+                   cargo test --workspace --locked; }; then
+              echo "::endgroup::"
+              echo "::error::$commit: does not pass"
+              exit 1
+            fi
+            echo "::endgroup::"
+          done
+
   windows:
     name: Windows (clippy, test)
     runs-on: windows-latest

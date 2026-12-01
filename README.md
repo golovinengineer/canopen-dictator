@@ -595,7 +595,11 @@ records the design decisions and notes on each file format.
 Each change is a branch and a pull request into `main`, titled
 `area: summary` and labelled, so it shows up in the right section of the
 release notes. `main` takes merge commits only, so every commit is kept;
-each should build and pass on its own.
+each must build and pass on its own for `git bisect` to work. A fix for an
+earlier commit is folded into it: `git commit --fixup <sha>`, then
+`git rebase -i --autosquash --keep-base main` and
+`git push --force-with-lease`. CI's `Commits` job rejects leftover `fixup!`
+and merge commits and tests each earlier commit on macOS.
 
 Between releases `main` is version `X.Y.99`, on the way to `X.(Y+1).0`. A
 release is a pull request setting the version to `X.(Y+1).0`, a
