@@ -240,7 +240,10 @@ jobs:
 
           Ubuntu 22.04 or Debian 12 and newer, x86-64 (`amd64`) or Arm64 (`arm64`).
 
-          Download `dictator_*_amd64.deb` or `dictator_*_arm64.deb` below and install it:
+          From the APT repository, which `apt upgrade` keeps up to date: see
+          https://github.com/golovinengineer/apt.
+
+          Or download `dictator_*_amd64.deb` or `dictator_*_arm64.deb` below and install it:
           `sudo apt install ./dictator_*.deb`
           That installs `dictator` (window, terminal UI and command line), puts
           Dictator in the app menu, opens `.objdict` projects on a double click,
@@ -337,6 +340,73 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -am "dictator $version"
           git push
+
+  # Add the new .deb files to the APT repository in golovinengineer/apt,
+  # served by GitHub Pages, keeping the last three versions. Its main branch
+  # is replaced by a single new commit each time, so the history doesn't keep
+  # every .deb ever released. Needs the secrets APT_SIGNING_KEY (the
+  # repository's private key, without a passphrase) and APT_REPO_TOKEN
+  # (fine-grained token, contents read/write on that repository only); without
+  # the token the job only leaves a notice.
+  apt:
+    name: APT repository
+    needs: publish
+    # Prereleases stay out of the stable suite.
+    if: github.ref_type == 'tag' && !contains(github.ref_name, '-')
+    # Each run force-pushes a clone of main; two at once would drop a version.
+    concurrency: apt-repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Update pool/ and dists/stable/
+        env:
+          APT_TOKEN: ${{ secrets.APT_REPO_TOKEN }}
+          SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [[ -z "$APT_TOKEN" ]]; then
+            echo "::notice::APT_REPO_TOKEN is not set; the APT repository was not updated"
+            exit 0
+          fi
+          version=${TAG#v}
+          [[ $version =~ ^[0-9]+(\.[0-9]+)+(-[0-9A-Za-z.]+)?$ ]] || { echo "::error::bad version: $version"; exit 1; }
+          git clone --depth 1 "https://x-access-token:$APT_TOKEN@github.com/golovinengineer/apt.git" apt
+          cd apt
+          pool=pool/main/d/dictator
+          gh release download "$TAG" -R "$REPO" -p 'dictator_*.deb' -D "$pool" --clobber
+          if [[ -z $(git status --porcelain) ]]; then
+            echo "The repository already has $version"
+            exit 0
+          fi
+          for old in $(printf '%s\n' "$pool"/*.deb | sed -E 's/.*dictator_([^_]+)_.*/\1/' | sort -uV | head -n -3); do
+            rm "$pool/dictator_${old}_"*.deb
+          done
+          rm -rf dists
+          for arch in amd64 arm64; do
+            mkdir -p "dists/stable/main/binary-$arch"
+            apt-ftparchive --arch "$arch" packages pool > "dists/stable/main/binary-$arch/Packages"
+            gzip -9k "dists/stable/main/binary-$arch/Packages"
+          done
+          apt-ftparchive release \
+            -o APT::FTPArchive::Release::Origin=Dictator \
+            -o APT::FTPArchive::Release::Suite=stable \
+            -o APT::FTPArchive::Release::Codename=stable \
+            -o APT::FTPArchive::Release::Components=main \
+            -o APT::FTPArchive::Release::Architectures="amd64 arm64" \
+            dists/stable > "$RUNNER_TEMP/Release"
+          mv "$RUNNER_TEMP/Release" dists/stable/Release
+          GNUPGHOME=$(mktemp -d)
+          export GNUPGHOME
+          gpg --batch --import <<< "$SIGNING_KEY"
+          gpg --batch --clearsign -o dists/stable/InRelease dists/stable/Release
+          gpg --batch --detach-sign --armor -o dists/stable/Release.gpg dists/stable/Release
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q --orphan release
+          git add -A
+          git commit -qm "dictator $version"
+          git push --force origin release:main
 
   # Publish the three crates. crates.io trusts this workflow (Trusted
   # Publishing, set up per crate), so the job gets a short-lived token from
