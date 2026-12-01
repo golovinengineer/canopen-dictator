@@ -4,6 +4,7 @@
 #![allow(dead_code)]
 use std::path::PathBuf;
 
+use canopen_dictator_canfestival::gen_c::NONSTRING_DEFINE;
 use canopen_dictator_core::model::ObjectDictionary;
 use canopen_dictator_core::project;
 
@@ -36,8 +37,13 @@ pub fn canfestival_project() -> ObjectDictionary {
 /// Dictator deliberately does not copy are undone in it: `0x-64` for a
 /// negative number (not valid C), a doubled `const CONSTSTORE`, and a mapped
 /// object's callback table named without the node name (`Demo_boolean_callbacks`).
+/// Dictator's `DICTATOR_NONSTRING`, its definition and its uses on string and
+/// domain arrays, is taken out of ours.
 pub fn assert_same_tokens(ours: &str, theirs: &str, what: &str) {
     let squash = |t: &str| t.chars().filter(|c| !c.is_whitespace()).collect::<String>();
+    let ours = ours
+        .replace(NONSTRING_DEFINE, "")
+        .replace("DICTATOR_NONSTRING ", "");
     let mut prefixed = String::new();
     for (i, piece) in theirs.split(' ').enumerate() {
         if i > 0 {
@@ -56,7 +62,8 @@ pub fn assert_same_tokens(ours: &str, theirs: &str, what: &str) {
         )
         .replace("0x-", "-0x")
         .replace("constCONSTSTOREconstCONSTSTORE", "constCONSTSTORE");
-    let (a, b): (Vec<char>, Vec<char>) = (squash(ours).chars().collect(), theirs.chars().collect());
+    let (a, b): (Vec<char>, Vec<char>) =
+        (squash(&ours).chars().collect(), theirs.chars().collect());
     if a == b {
         return;
     }

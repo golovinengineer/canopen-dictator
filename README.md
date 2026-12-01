@@ -52,9 +52,11 @@ Dictator aims to be one editor for all of them:
   a CanFestival fork that diverged from CanFestival 3.x, and its output is
   token-identical to that fork's `gen_cfile`, so firmware symbol names don't
   change when you switch (only the callback tables of objects 0x2000–0xBFFF,
-  which aren't in the header, get the node name too). CANopenNode v4
-  `OD.c`/`OD.h` is next, then current upstream [CanFestival](https://github.com/beremiz/canfestival), reworked in
-  2026 with DCF project files.
+  which aren't in the header, get the node name too, and string and domain
+  arrays are marked `nonstring` so `-Wextra -Werror` builds pass).
+  CANopenNode v4 `OD.c`/`OD.h` is next, then current upstream
+  [CanFestival](https://github.com/beremiz/canfestival), reworked in 2026
+  with DCF project files.
 - **Not tied to one stack.** The same project generates code for each
   supported stack, so a team moving a device from one stack to another can
   build both from one dictionary during the move, instead of maintaining it
