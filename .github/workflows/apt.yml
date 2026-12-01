@@ -1,0 +1,80 @@
+# Updates the APT repository (golovinengineer/apt on GitHub Pages) with the
+# .deb files of a release. release.yml calls it after each stable release;
+# run it by hand (Actions → APT repository → Run workflow) to redo a tag.
+name: APT repository
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag, e.g. v0.4.0
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  apt:
+    name: APT repository
+    # Each run force-pushes a clone of main; two at once would drop a version.
+    concurrency: apt-repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install apt-ftparchive
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends apt-utils
+      - name: Update pool/ and dists/stable/
+        env:
+          APT_TOKEN: ${{ secrets.APT_REPO_TOKEN }}
+          SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [[ -z "$APT_TOKEN" ]]; then
+            echo "::notice::APT_REPO_TOKEN is not set; the APT repository was not updated"
+            exit 0
+          fi
+          version=${TAG#v}
+          [[ $version =~ ^[0-9]+(\.[0-9]+)+(-[0-9A-Za-z.]+)?$ ]] || { echo "::error::bad version: $version"; exit 1; }
+          git clone --depth 1 "https://x-access-token:$APT_TOKEN@github.com/golovinengineer/apt.git" apt
+          cd apt
+          pool=pool/main/d/dictator
+          gh release download "$TAG" -R "$REPO" -p 'dictator_*.deb' -D "$pool" --clobber
+          if [[ -z $(git status --porcelain) ]]; then
+            echo "The repository already has $version"
+            exit 0
+          fi
+          for old in $(printf '%s\n' "$pool"/*.deb | sed -E 's/.*dictator_([^_]+)_.*/\1/' | sort -uV | head -n -3); do
+            rm "$pool/dictator_${old}_"*.deb
+          done
+          rm -rf dists
+          for arch in amd64 arm64; do
+            mkdir -p "dists/stable/main/binary-$arch"
+            apt-ftparchive --arch "$arch" packages pool > "dists/stable/main/binary-$arch/Packages"
+            gzip -9k "dists/stable/main/binary-$arch/Packages"
+          done
+          apt-ftparchive release \
+            -o APT::FTPArchive::Release::Origin=Dictator \
+            -o APT::FTPArchive::Release::Suite=stable \
+            -o APT::FTPArchive::Release::Codename=stable \
+            -o APT::FTPArchive::Release::Components=main \
+            -o APT::FTPArchive::Release::Architectures="amd64 arm64" \
+            dists/stable > "$RUNNER_TEMP/Release"
+          mv "$RUNNER_TEMP/Release" dists/stable/Release
+          GNUPGHOME=$(mktemp -d)
+          export GNUPGHOME
+          gpg --batch --import <<< "$SIGNING_KEY"
+          gpg --batch --clearsign -o dists/stable/InRelease dists/stable/Release
+          gpg --batch --detach-sign --armor -o dists/stable/Release.gpg dists/stable/Release
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q --orphan release
+          git add -A
+          git commit -qm "dictator $version"
+          git push --force origin release:main
