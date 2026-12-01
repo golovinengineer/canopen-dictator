@@ -331,14 +331,15 @@ impl Gen<'_> {
             }
         }
 
-        // Callback table.
+        // Callback table. gen_cfile leaves the node name off the table of a
+        // mapped object (0x2000-0xBFFF), so two nodes from one project would clash.
         let mut callbacks = String::new();
         if e.callback {
-            let name = undigit(if variable {
-                format_name(&e.name)
+            let name = if variable {
+                format!("{n}_{}", undigit(format_name(&e.name)))
             } else {
                 format!("{n}_Index{index:04X}")
-            });
+            };
             let _ = writeln!(
                 s,
                 "                    ODCallback_t {name}_callbacks[] = \n                     {{"
@@ -506,7 +507,7 @@ pub fn generate_from_node(node: &CfNode, header_name: &str) -> Result<(String, S
             "The CanFestival node name {n:?} prefixes the generated C names, so it must \
              be a C identifier: ASCII letters, digits and `_`, not starting with a digit. \
              Set it in the CanFestival C generator settings (or `node_name` in the \
-             project file)."
+             project file); a build can override it with `--prefix` (CMake: `PREFIX`)."
         );
     }
     let device_type = match node.node_type {

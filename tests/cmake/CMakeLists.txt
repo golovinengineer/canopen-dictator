@@ -4,9 +4,13 @@
 # run.sh. The example .objdict keeps a UNICODE_STRING object that
 # CanFestival can't export, so this uses the example's CanFestival .od;
 # run.sh also builds .objdict and .objdict.toml imports of it via OD_PROJECT.
+# The project is generated twice, once with PREFIX, for two nodes in one
+# shared module.
 
 cmake_minimum_required(VERSION 3.20...4.5)
 project(dictator_cmake_test LANGUAGES C)
+# The object dictionaries go into a shared module below.
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 # The CanFestival stack the generated C is written for (CONSTSTORE,
 # DEVICE_TYPE_SLAVE), from co_objdictgen's authors. No licence file, so fetched,
@@ -33,5 +37,23 @@ dictator_add_object_dictionary(od
   EDS      example.eds
   MARKDOWN example.md)
 
-add_library(firmware OBJECT firmware.c)
-target_link_libraries(firmware PRIVATE od)
+dictator_add_object_dictionary(od_b
+  PROJECT  "${OD_PROJECT}"
+  STACK    canfestival
+  NAME     NodeB
+  PREFIX   NodeB
+  LINK     canfestival)
+
+# Both nodes in one module, so a symbol both define fails the link; a module,
+# so the stack's functions, which aren't built, may stay undefined. Only
+# compiled on Windows, where clang-cl turns co_stack's weak declarations into
+# a definition in each object file.
+if(WIN32)
+  add_library(firmware OBJECT firmware.c)
+else()
+  add_library(firmware MODULE firmware.c)
+endif()
+target_link_libraries(firmware PRIVATE od od_b)
+if(APPLE)
+  target_link_options(firmware PRIVATE LINKER:-undefined,dynamic_lookup)
+endif()

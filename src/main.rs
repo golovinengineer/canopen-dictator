@@ -29,10 +29,13 @@ Usage:
       --gui, it opens a window. --tui forces the terminal UI. The
       DICTATOR_UI environment variable (gui or tui) sets the default.
 
-  dictator export PROJECT [--c FILE.c] [--od FILE.od] [--eds FILE.eds] [--md FILE.md] [--strict]
+  dictator export PROJECT [--c FILE.c] [--od FILE.od] [--eds FILE.eds] [--md FILE.md]
+                 [--prefix NAME] [--strict]
       Generate CanFestival C (+ .h next to it), a CanFestival .od project,
-      EDS and Markdown docs. --strict fails without writing anything when
-      importing a .od gives warnings.
+      EDS and Markdown docs. --prefix replaces the project's node name for
+      this export: the prefix of the C names (NAME_Data, ...) and the .od
+      node name. --strict fails without writing anything when importing a
+      .od gives warnings.
 
   dictator check PROJECT [--strict]
       Load the project as export does and write nothing: fails on values
@@ -60,6 +63,7 @@ fn export(args: &[String], check: bool) -> Result<()> {
     let command = if check { "check" } else { "export" };
     let mut input: Option<PathBuf> = None;
     let mut outputs: Vec<(String, PathBuf)> = Vec::new();
+    let mut prefix: Option<String> = None;
     let mut strict = false;
     let mut it = args.iter();
     while let Some(arg) = it.next() {
@@ -69,6 +73,10 @@ fn export(args: &[String], check: bool) -> Result<()> {
                     .next()
                     .ok_or_else(|| anyhow!("{arg} needs a file path"))?;
                 outputs.push((arg.clone(), PathBuf::from(path)));
+            }
+            "--prefix" if !check => {
+                let name = it.next().ok_or_else(|| anyhow!("--prefix needs a name"))?;
+                prefix = Some(name.clone());
             }
             "--strict" => strict = true,
             other if other.starts_with("--") => bail!("unknown option {other}"),
@@ -82,7 +90,10 @@ fn export(args: &[String], check: bool) -> Result<()> {
     }
     // Values that won't export fail here, once, rather than as a warning
     // from the open followed by the same text as the error.
-    let (od, warnings) = io::open(&input)?;
+    let (mut od, warnings) = io::open(&input)?;
+    if let Some(prefix) = prefix {
+        od.canfestival.node_name = prefix;
+    }
     io::check_values(&od)?;
     let failed = strict && !warnings.is_empty();
     print_warnings(warnings);
