@@ -15,7 +15,7 @@ fn stable(text: &str) -> Vec<&str> {
 
 #[test]
 fn eds_matches_canopeneditor_export() {
-    let od = common::sample_xdd();
+    let od = common::sample_project();
     let ours = eds::generate(&od, "example.eds");
     let theirs = common::read_asset("example.eds");
     let (a, b) = (stable(&ours), stable(&theirs));
@@ -26,25 +26,29 @@ fn eds_matches_canopeneditor_export() {
 }
 
 #[test]
-fn eds_import_matches_xdd_import_and_exports_back() {
+fn eds_import_matches_project_and_exports_back() {
     let od = canopen_dictator_core::eds::load(&common::asset("example.eds")).unwrap();
 
-    // What EDS has no place for (see the `eds` module doc).
-    let mut xdd = common::sample_xdd();
-    xdd.objects.retain(|_, o| !o.disabled);
-    for o in xdd.objects.values_mut() {
+    // What EDS has no place for (see the `eds` module doc), and the
+    // CanFestival settings.
+    let mut project = common::sample_project();
+    project.canfestival = Default::default();
+    project.objects.retain(|_, o| !o.disabled);
+    for o in project.objects.values_mut() {
         o.description.clear();
         o.count_label.clear();
         o.flags_pdo &= o.kind == ObjectKind::Var;
+        o.callback = false;
         for s in &mut o.subs {
             s.description.clear();
             s.string_length_min = 0;
+            s.save = false;
             if s.pdo != PdoMapping::No {
                 s.pdo = PdoMapping::Optional;
             }
         }
     }
-    assert_eq!(od, xdd);
+    assert_eq!(od, project);
 
     let ours = eds::generate(&od, "example.eds");
     let theirs = common::read_asset("example.eds");

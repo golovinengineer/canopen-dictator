@@ -17,11 +17,6 @@ pub fn read_asset(name: &str) -> String {
     std::fs::read_to_string(asset(name)).unwrap()
 }
 
-/// The example as imported from the CANopenEditor XDD.
-pub fn sample_xdd() -> ObjectDictionary {
-    canopen_dictator_core::xdd::load(&asset("example.xdd")).unwrap()
-}
-
 /// The checked-in project: the XDD plus CanFestival settings.
 pub fn sample_project() -> ObjectDictionary {
     project::load(&asset("example.objdict")).unwrap()

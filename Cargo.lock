@@ -711,6 +711,7 @@ dependencies = [
  "anyhow",
  "block2 0.6.2",
  "canopen-dictator-canfestival",
+ "canopen-dictator-canopennode",
  "canopen-dictator-core",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
@@ -734,11 +735,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "canopen-dictator-canopennode"
+version = "0.4.99"
+dependencies = [
+ "anyhow",
+ "canopen-dictator-core",
+ "roxmltree",
+]
+
+[[package]]
 name = "canopen-dictator-core"
 version = "0.4.99"
 dependencies = [
  "anyhow",
- "roxmltree",
  "toml",
 ]
 

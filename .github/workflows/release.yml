@@ -358,10 +358,13 @@ jobs:
       tag: ${{ github.ref_name }}
     secrets: inherit
 
-  # Publish the three crates. crates.io trusts this workflow (Trusted
+  # Publish the four crates. crates.io trusts this workflow (Trusted
   # Publishing, set up per crate), so the job gets a short-lived token from
   # crates-io-auth-action; no secret. On macOS because cargo verifies the app
   # crate by building it, and the Slint window needs system libraries on Linux.
+  # A new crate can't be trusted before it exists: for its first release, run
+  # cargo publish --workspace by hand before pushing the tag (this job then
+  # skips), and add the Trusted Publisher for it afterwards.
   crates-io:
     name: crates.io
     needs: publish

@@ -16,7 +16,7 @@ use std::path::Path;
 use anyhow::{Context, Result, anyhow, bail};
 use roxmltree::{Document, Node};
 
-use crate::model::*;
+use canopen_dictator_core::model::*;
 
 pub fn load(path: &Path) -> Result<ObjectDictionary> {
     let text =
