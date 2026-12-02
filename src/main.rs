@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use anyhow::{Result, anyhow, bail};
+use canopen_dictator_canopennode::gen_c::DEFAULT_NAME;
 use canopen_dictator_core::project;
 
 mod cmake;
@@ -29,12 +30,14 @@ Usage:
       --gui, it opens a window. --tui forces the terminal UI. The
       DICTATOR_UI environment variable (gui or tui) sets the default.
 
-  dictator export PROJECT [--c FILE.c] [--od FILE.od] [--eds FILE.eds] [--md FILE.md]
-                 [--prefix NAME] [--strict]
-      Generate CanFestival C (+ .h next to it), a CanFestival .od project,
-      EDS and Markdown docs. --prefix replaces the project's node name for
-      this export: the prefix of the C names (NAME_Data, ...) and the .od
-      node name. --strict fails without writing anything when importing a
+  dictator export PROJECT [--c FILE.c] [--canopennode FILE.c] [--od FILE.od]
+                 [--eds FILE.eds] [--md FILE.md] [--prefix NAME] [--strict]
+      Generate CanFestival C (+ .h next to it), CANopenNode v4 C (+ .h),
+      a CanFestival .od project, EDS and Markdown docs. --prefix names the
+      C symbols for this export: it replaces the project's CanFestival node
+      name (NAME_Data, ..., and the .od node name) and is the CANopenNode
+      object dictionary name (NAME_RAM, NAME_ENTRY_H1000, ...; OD without
+      --prefix). --strict fails without writing anything when importing a
       .od gives warnings.
 
   dictator check PROJECT [--strict]
@@ -68,7 +71,7 @@ fn export(args: &[String], check: bool) -> Result<()> {
     let mut it = args.iter();
     while let Some(arg) = it.next() {
         match arg.as_str() {
-            "--c" | "--od" | "--eds" | "--md" if !check => {
+            "--c" | "--canopennode" | "--od" | "--eds" | "--md" if !check => {
                 let path = it
                     .next()
                     .ok_or_else(|| anyhow!("{arg} needs a file path"))?;
@@ -86,13 +89,13 @@ fn export(args: &[String], check: bool) -> Result<()> {
     }
     let input = input.ok_or_else(|| anyhow!("{command} needs a project file"))?;
     if outputs.is_empty() && !check {
-        bail!("export needs at least one of --c, --od, --eds, --md");
+        bail!("export needs at least one of --c, --canopennode, --od, --eds, --md");
     }
     // Values that won't export fail here, once, rather than as a warning
     // from the open followed by the same text as the error.
     let (mut od, warnings) = io::open(&input)?;
-    if let Some(prefix) = prefix {
-        od.canfestival.node_name = prefix;
+    if let Some(prefix) = &prefix {
+        od.canfestival.node_name = prefix.clone();
     }
     io::check_values(&od)?;
     let failed = strict && !warnings.is_empty();
@@ -107,6 +110,9 @@ fn export(args: &[String], check: bool) -> Result<()> {
     for (kind, path) in outputs {
         match kind.as_str() {
             "--c" => io::export_c(&od, &path)?,
+            "--canopennode" => {
+                io::export_canopennode(&od, &path, prefix.as_deref().unwrap_or(DEFAULT_NAME))?
+            }
             "--od" => io::export_od(&od, &path)?,
             "--eds" => io::export_eds(&od, &path)?,
             _ => io::export_markdown(&od, &path, project_name)?,

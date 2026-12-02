@@ -10,6 +10,7 @@ use anyhow::{Result, anyhow};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::widgets::{ListState, TableState};
 
+use canopen_dictator_canopennode::gen_c::DEFAULT_NAME;
 use canopen_dictator_core::editor::{Editor, ListRow, SettingField, value_ok};
 use canopen_dictator_core::model::*;
 use canopen_dictator_core::project;
@@ -110,14 +111,16 @@ impl Field {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum ExportKind {
     C,
+    CanopenNode,
     Od,
     Eds,
     Markdown,
 }
 
 impl ExportKind {
-    pub const ALL: [ExportKind; 4] = [
+    pub const ALL: [ExportKind; 5] = [
         ExportKind::C,
+        ExportKind::CanopenNode,
         ExportKind::Od,
         ExportKind::Eds,
         ExportKind::Markdown,
@@ -126,6 +129,7 @@ impl ExportKind {
     pub fn key(self) -> char {
         match self {
             ExportKind::C => 'c',
+            ExportKind::CanopenNode => 'n',
             ExportKind::Od => 'o',
             ExportKind::Eds => 'e',
             ExportKind::Markdown => 'm',
@@ -135,6 +139,7 @@ impl ExportKind {
     pub fn label(self) -> &'static str {
         match self {
             ExportKind::C => "CanFestival C code (.c + .h)",
+            ExportKind::CanopenNode => "CANopenNode C code (.c + .h)",
             ExportKind::Od => "CanFestival project (.od)",
             ExportKind::Eds => "EDS",
             ExportKind::Markdown => "Markdown documentation",
@@ -144,6 +149,7 @@ impl ExportKind {
     fn file_name(self, ed: &Editor) -> String {
         match self {
             ExportKind::C => "ObjDict.c".into(),
+            ExportKind::CanopenNode => "OD.c".into(),
             ExportKind::Od => "ObjDict.od".into(),
             ExportKind::Eds => format!("{}.eds", ed.project_stem()),
             ExportKind::Markdown => format!("{}.md", ed.project_stem()),
@@ -153,6 +159,7 @@ impl ExportKind {
     fn run(self, ed: &Editor, path: &Path) -> Result<()> {
         match self {
             ExportKind::C => io::export_c(&ed.od, path),
+            ExportKind::CanopenNode => io::export_canopennode(&ed.od, path, DEFAULT_NAME),
             ExportKind::Od => io::export_od(&ed.od, path),
             ExportKind::Eds => io::export_eds(&ed.od, path),
             ExportKind::Markdown => io::export_markdown(&ed.od, path, ed.file_label()),

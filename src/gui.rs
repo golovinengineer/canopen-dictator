@@ -14,6 +14,7 @@ use std::rc::Rc;
 use anyhow::Result;
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
+use canopen_dictator_canopennode::gen_c::DEFAULT_NAME;
 use canopen_dictator_core::editor::{self, Editor, ListRow, SettingField};
 use canopen_dictator_core::model::*;
 use canopen_dictator_core::project;
@@ -789,6 +790,12 @@ pub fn run(initial: Option<PathBuf>) -> Result<()> {
         "ObjDict.c",
         "c",
         io::export_c
+    ));
+    on!(on_export_canopennode, |g| g.export(
+        "CANopenNode C code",
+        "OD.c",
+        "c",
+        |od, path| io::export_canopennode(od, path, DEFAULT_NAME)
     ));
     on!(on_export_od, |g| g.export(
         "CanFestival project",

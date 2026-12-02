@@ -91,6 +91,7 @@ export global App {
     callback save-project();
     callback save-project-as();
     callback export-c();
+    callback export-canopennode();
     callback export-eds();
     callback export-docs();
     callback export-od();
@@ -964,6 +965,13 @@ export component MainWindow inherits Window {
                     shortcut: @keys(Control + Shift + C);
                     activated => {
                         App.export-c();
+                    }
+                }
+
+                MenuItem {
+                    title: "CANopenNode C code…";
+                    activated => {
+                        App.export-canopennode();
                     }
                 }
 

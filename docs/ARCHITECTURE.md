@@ -11,6 +11,7 @@ One native app (Rust + Slint) that replaces the chain
 CANopenEditor (`.xdd`) -> EDS -> CanFestival `objdictedit.py` (Python 2 in
 Docker) -> `gen_cfile.py`: edit the object dictionary in a git-friendly
 project file and export EDS, CanFestival-compatible C and Markdown docs.
+CANopenNode v4 C is generated as CANopenEditor writes it.
 
 ## Decisions
 
@@ -95,6 +96,44 @@ and DOMAIN alike as `BITSTRING` and tells them apart by the default value;
 the import does the same (with a default: OCTET_STRING). More CANopenEditor
 behaviour is listed in `assets/example/README.md`.
 
+### CANopenNode export
+
+`crates/canopen-dictator-canopennode/src/gen_c.rs` writes CANopenNode v4
+`OD.c`/`OD.h` as CANopenEditor's v4 exporter does, so the files can replace
+its output. "CANopenEditor-compatible" means the same text after the
+leading comment (CRLF aside): the tests compare with
+`assets/example/OD.c`/`.h` (CANopenEditor 4.2.3) and with CANopenNode's own
+example at commit `9b8beed` (`assets/canopennode/`, CANopenEditor 4.1, 22
+disabled objects). Written
+from CANopenNode's `doc/objectDictionary.md` and `301/CO_ODinterface.h` and
+from those files. Rules worth knowing:
+
+- Variables go into one structure per storage group (`OD_RAM` when the
+  group is empty), groups in order of first use; C names are the object
+  and sub names in camel case (`x1018_identity.vendor_ID`).
+- `$NODEID+x` is written as `x`: CANopenNode adds the node-ID at run time.
+- A sub-object without a default holds no data (`NULL`, no variable); so
+  does every DOMAIN, and a string without a default or `CO_stringLengthMin`.
+  A string's array has room for the longer of the two, plus a zero.
+- Every `<name>_CNT_<label>` counts the objects with that count label, 0
+  if none. `<name>_INIT_CONFIG` (for `CO_MULTIPLE_OD`) sets the
+  `CO_config_t` members CANopenEditor knows from those counts and objects,
+  0 or `NULL` for a missing one. CANopenNode takes the LSS, LEDs and
+  gateway counts from `CO_CONFIG_*` only without `CO_MULTIPLE_OD`; with it
+  they come from `CO_config_t`, so set them after `<name>_INIT_CONFIG`.
+- The dictionary name (`--prefix`, default `OD`) starts every name of the
+  dictionary: `OD_RAM`, `ODObjs`, `OD_ENTRY_H1000`, `OD_CNT_RPDO`, `OD_H`.
+
+Deliberate differences and gaps: the leading comment is Dictator's and
+uses the project's `created` time for both dates (no tool version, export
+time or file names); ARRAYs of strings or domains are refused, and so are
+RECORDs whose sub names don't give distinct C identifiers; there are
+no SRDO attributes, since the project has no `CO_accessSRDO`; `CO_flagsPDO`
+changes nothing in the output, as in CANopenEditor's. CANopenEditor's
+`<name>_INIT_CONFIG` omits `ENTRY_H100C`/`ENTRY_H100D`; Dictator adds each
+when that object is enabled, since node guarding needs CANopenNode ≥ 4.1,
+and otherwise writes nothing for them, so 4.0 still builds.
+
 ### EDS import
 
 The inverse of the EDS export. CANopenEditor's comment keys
@@ -170,7 +209,9 @@ Settled (see Decisions and `README.md`). Keep in mind:
   `LGPL-2.1-or-later` SPDX header; `canopen-dictator-core` and `canopen-dictator-canopennode`
   must not depend on it;
 - importers and exporters for CANopenEditor formats (XDD, its EDS and
-  Markdown layout) are written from the file format and sample files, never
-  translated from libEDSsharp's C# source (GPL), so they stay MIT/Apache;
+  Markdown layout, its CANopenNode `OD.c`/`OD.h`) are written from the file
+  format, CANopenNode's documentation (Apache-2.0) and sample files, never
+  translated from CANopenEditor's or libEDSsharp's C# source (GPL), so they
+  stay MIT/Apache;
 - if the app ever targets an embedded device, the Slint royalty-free licence
   does not cover that.

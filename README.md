@@ -54,9 +54,10 @@ Dictator aims to be one editor for all of them:
   change when you switch (only the callback tables of objects 0x2000–0xBFFF,
   which aren't in the header, get the node name too, and string and domain
   arrays are marked `nonstring` so `-Wextra -Werror` builds pass).
-  CANopenNode v4 `OD.c`/`OD.h` is next, then current upstream
+  [CANopenNode](https://github.com/CANopenNode/CANopenNode) v4 `OD.c`/`OD.h`
+  is done too, token-identical to CANopenEditor's output. Current upstream
   [CanFestival](https://github.com/beremiz/canfestival), reworked in 2026
-  with DCF project files.
+  with DCF project files, is next.
 - **Not tied to one stack.** The same project generates code for each
   supported stack, so a team moving a device from one stack to another can
   build both from one dictionary during the move, instead of maintaining it
@@ -77,10 +78,11 @@ Dictator aims to be one editor for all of them:
 | CANopenEditor XDD (4.x) | ✓ | | |
 | CanFestival `.od` | ✓ | ✓ | opens in CanFestival 3.x `objdictedit` |
 | CanFestival C (`.c` + `.h`) | | ✓ | for co_stack; token-identical to `gen_cfile` |
+| CANopenNode v4 C (`OD.c` + `OD.h`) | | ✓ | token-identical to CANopenEditor's |
 | EDS | ✓ | ✓ | CANopenEditor's layout |
 | Markdown documentation | | ✓ | CANopenEditor's layout |
 
-CANopenNode v4 `OD.c`/`OD.h` and XDD export are planned; see
+XDD export is planned; see
 [the issue tracker](https://github.com/golovinengineer/canopen-dictator/issues).
 
 The project file is TOML under its own extension. To keep TOML highlighting,
@@ -310,7 +312,7 @@ Press `?` in the app for this list.
 | `s` `F2` | device and generator settings |
 | `Ctrl-S` | save (asks for a file name the first time) |
 | `Ctrl-O` / `Ctrl-N` | open a project or import `.xdd` / `.eds` / `.od` / new project |
-| `x` | export C, `.od`, EDS or Markdown |
+| `x` | export CanFestival or CANopenNode C, `.od`, EDS or Markdown |
 | `q` `Ctrl-C` | quit (asks about unsaved changes) |
 
 Text fields take readline keys: `Ctrl-A`/`Ctrl-E` to jump to the start or
@@ -320,7 +322,7 @@ complete paths with `Tab` and expand `~`.
 ## Command line
 
 ```
-dictator export PROJECT [--c FILE.c] [--od FILE.od] [--eds FILE.eds] [--md FILE.md] [--prefix NAME] [--strict]
+dictator export PROJECT [--c FILE.c] [--canopennode FILE.c] [--od FILE.od] [--eds FILE.eds] [--md FILE.md] [--prefix NAME] [--strict]
 dictator check PROJECT [--strict]
 dictator import FILE.xdd|FILE.eds|FILE.od OUT.objdict
 dictator cmake install | uninstall | dir
@@ -328,12 +330,16 @@ dictator --help
 dictator --version
 ```
 
-`export` writes every requested file in one run, and `--c` writes the
-matching `.h` next to the `.c`. `--prefix` replaces the project's
-`node_name` for that export: the C names become `NAME_Data`, … (and the
-`.od` gets that node name). Importing a `.od` can give warnings about
-what could not be carried over; with `--strict` they make `export` fail
-without writing anything, so a build stops on them. `check` loads the
+`export` writes every requested file in one run, and `--c` (CanFestival)
+and `--canopennode` (CANopenNode v4) write the matching `.h` next to the
+`.c`. `--prefix` names the C symbols of that export: it replaces the
+project's `node_name`, so the CanFestival names become `NAME_Data`, … (and
+the `.od` gets that node name), and it is the CANopenNode object dictionary
+name, so `NAME_RAM`, `NAME_ENTRY_H1000`, … (`OD_RAM`, … without
+`--prefix`), for several dictionaries in one firmware (`CO_MULTIPLE_OD`).
+Importing a `.od` can give warnings about what could not be carried over;
+with `--strict` they make `export` fail without writing anything, so a
+build stops on them. `check` loads the
 project as `export` does and writes nothing: it fails on values that don't
 fit their type, and with `--strict` on those warnings too. Problems specific
 to one output, such as a type CanFestival C has no equivalent for, show up
@@ -565,7 +571,6 @@ against files made by the original tools. Planned next:
 - a PDO mapping editor;
 - templates for standard objects;
 - undo/redo;
-- CANopenNode output;
 - packaging.
 
 The [issue tracker](https://github.com/golovinengineer/canopen-dictator/issues) tracks all of it.
@@ -582,7 +587,7 @@ cargo run -- --gui path/to/project    # the window (a plain `cargo run` in a ter
 | --- | --- | --- |
 | `canopen-dictator` (repository root) | GUI, terminal UI and command line (the `dictator` binary) | MIT OR Apache-2.0 |
 | `crates/canopen-dictator-core` | model, project file, editing session, EDS import, EDS and Markdown export | MIT OR Apache-2.0 |
-| `crates/canopen-dictator-canopennode` | CANopenNode and CANopenEditor formats: XDD import | MIT OR Apache-2.0 |
+| `crates/canopen-dictator-canopennode` | CANopenNode and CANopenEditor formats: XDD import, CANopenNode v4 `OD.c`/`OD.h` | MIT OR Apache-2.0 |
 | `crates/canopen-dictator-canfestival` | CanFestival C generator, `.od` import and export, a port of CanFestival `objdictgen` | LGPL-2.1-or-later |
 
 Both front ends drive the same editing session
@@ -618,9 +623,11 @@ Laurent Bessard) and is licensed under the
 [GNU LGPL 2.1 or later](crates/canopen-dictator-canfestival/COPYING).
 A `dictator` binary contains both, so whoever distributes one also takes on
 the LGPL obligations for that crate: provide its source and allow relinking.
-Support for CANopenEditor's formats (XDD, and its EDS and Markdown layout)
-is written from the file formats and from files CANopenEditor produced, not
-from CANopenEditor's (GPL) source.
+Support for CANopenEditor's formats (XDD, its EDS and Markdown layout, and
+its CANopenNode `OD.c`/`OD.h`) is written from the file formats, from
+CANopenNode's (Apache-2.0) documentation and from files CANopenEditor
+produced, not from CANopenEditor's (GPL) source. `assets/canopennode` holds
+files from CANopenNode, under its Apache-2.0 licence, for the tests.
 
 The GUI uses [Slint](https://slint.dev) under the Slint Royalty-free License
 2.0. The `AboutSlint` widget in the app's About dialog meets its attribution
