@@ -93,6 +93,7 @@ export global App {
     callback export-c();
     callback export-canopennode();
     callback export-eds();
+    callback export-xdd();
     callback export-docs();
     callback export-od();
     callback canopennode-defaults();
@@ -584,7 +585,7 @@ component ObjectPane inherits VerticalLayout {
         Row {
             CheckBox {
                 height: Ui.control-height;
-                text: "Enabled (included in exports)";
+                text: "Enabled (when off, only XDD exports it)";
                 checked <=> App.obj-enabled;
                 toggled => {
                     App.object-edited("enabled", self.checked ? "true" : "false");
@@ -996,6 +997,13 @@ export component MainWindow inherits Window {
                     shortcut: @keys(Control + Shift + E);
                     activated => {
                         App.export-eds();
+                    }
+                }
+
+                MenuItem {
+                    title: "CANopenEditor XDD…";
+                    activated => {
+                        App.export-xdd();
                     }
                 }
 

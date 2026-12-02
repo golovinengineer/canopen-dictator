@@ -91,8 +91,8 @@ license-file = ["assets/linux/copyright", "0"]
 extended-description = """\
 Dictator edits a CANopen object dictionary in a plain-text project file, \
 imports CANopenEditor XDD, EDS and CanFestival .od files, and generates the \
-C object dictionary for the CANopen stack, EDS and Markdown docs. One binary \
-is the desktop window, the terminal UI and the command line."""
+C object dictionary for the CANopen stack, EDS, XDD and Markdown docs. One \
+binary is the desktop window, the terminal UI and the command line."""
 revision = ""
 section = "devel"
 # Slint (winit, OpenGL) and the rfd portal load these at run time.

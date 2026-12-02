@@ -11,13 +11,14 @@ One native app (Rust + Slint) that replaces the chain
 CANopenEditor (`.xdd`) -> EDS -> CanFestival `objdictedit.py` (Python 2 in
 Docker) -> `gen_cfile.py`: edit the object dictionary in a git-friendly
 project file and export EDS, CanFestival-compatible C and Markdown docs.
-CANopenNode v4 C is generated as CANopenEditor writes it.
+CANopenNode v4 C is generated as CANopenEditor writes it, and an XDD takes a
+project back to CANopenEditor.
 
 ## Decisions
 
 | Decision | Why |
 | --- | --- |
-| Native project file is TOML (`*.objdict`), XDD is import-only | XDD splits each object over three XML sections and rewrites timestamps on save, so diffs are unreadable |
+| Native project file is TOML (`*.objdict`), XDD only for exchange with CANopenEditor | XDD splits each object over three XML sections and rewrites timestamps on save, so diffs are unreadable |
 | Hand-written TOML writer, one line per subindex, no column padding, no timestamps | Stable output; a change touches only the lines it concerns |
 | C output must equal what the old chain produced | Firmware references the generated symbols; verified against gen_cfile output in `assets/example/` |
 | CanFestival settings (node name/id/type, callbacks, save flags) are first-class project fields | XDD has no place for them |
@@ -76,7 +77,7 @@ imported an EDS, and that import, not the templates, decides most names:
 - Sub 0 in C is the highest subindex present, **not** the project default
   (0x1A00 has default 6 but the C says 8), and 0x1003 sub 0 is always 0.
 - `$NODEID+x` is evaluated with the node id from `[canfestival]`.
-- Disabled objects are left out of every export.
+- Disabled objects are left out of the C.
 
 Deliberate differences from the Python tool: decimal defaults with a leading
 zero are not read as octal; a negative default of a VAR below 0x2000 keeps its
@@ -88,7 +89,7 @@ top of the `.c`: `__attribute__((nonstring))` where the compiler has it, else
 empty): their text may fill the array, leaving no NUL, which `-Wextra`
 (`-Wunterminated-string-initialization`) rejects.
 
-### XDD import
+### XDD import and export
 
 In `crates/canopen-dictator-canopennode`. Each object is joined from
 `CANopenObjectList` and `parameterList` via `uniqueIDRef`. A parameter has either a `<description>` or a `<label>`; the
@@ -96,6 +97,21 @@ label only repeats the name and is ignored. CANopenEditor writes OCTET_STRING
 and DOMAIN alike as `BITSTRING` and tells them apart by the default value;
 the import does the same (with a default: OCTET_STRING). More CANopenEditor
 behaviour is listed in `assets/example/README.md`.
+
+The export writes everything the import reads, disabled objects included
+(`CO_disabled`), laid out as CANopenEditor does: its golden test re-imports
+the export of `example.xdd` and `DS301_profile.xpd` and compares the
+projects, and compares the export with the original line by line. The lines
+that differ: the generator comment; the times, which are the project's
+`created` time for both creation and modification and carry no time zone,
+since the project's time doesn't say which zone it is in; and the device
+versions (`SW`/`FW`/`HW`), which the project doesn't keep and are written
+empty. What XDD can't carry: CanFestival settings, callbacks and save flags;
+the default of a DOMAIN (CANopenEditor writes DOMAIN as a `BITSTRING`
+without a default, so one with a default would read back as OCTET_STRING);
+an OCTET_STRING without a default reads back as DOMAIN (the export warns
+about these two); a VAR's subindex name and description, which XDD keeps
+only on the object.
 
 ### CANopenNode export
 

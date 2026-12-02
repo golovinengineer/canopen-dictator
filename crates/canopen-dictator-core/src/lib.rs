@@ -2,8 +2,8 @@
 
 //! CANopen object dictionary editor: core library (model, project file,
 //! EDS import, EDS and Markdown export, and the editing session the front
-//! ends share). XDD import is in `canopen-dictator-canopennode`, the
-//! LGPL-licensed CanFestival C generator in `canopen-dictator-canfestival`,
+//! ends share). XDD import and export are in `canopen-dictator-canopennode`,
+//! the LGPL-licensed CanFestival C generator in `canopen-dictator-canfestival`,
 //! and the GUI, terminal UI and command line in the `dictator` binary.
 
 pub mod editor;

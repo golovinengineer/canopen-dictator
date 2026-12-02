@@ -10,8 +10,8 @@ use anyhow::{Result, anyhow};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::widgets::{ListState, TableState};
 
-use canopen_dictator_canopennode::defaults;
 use canopen_dictator_canopennode::gen_c::DEFAULT_NAME;
+use canopen_dictator_canopennode::{defaults, xdd};
 use canopen_dictator_core::editor::{Editor, ListRow, SettingField, value_ok};
 use canopen_dictator_core::model::*;
 use canopen_dictator_core::project;
@@ -115,15 +115,17 @@ pub enum ExportKind {
     CanopenNode,
     Od,
     Eds,
+    Xdd,
     Markdown,
 }
 
 impl ExportKind {
-    pub const ALL: [ExportKind; 5] = [
+    pub const ALL: [ExportKind; 6] = [
         ExportKind::C,
         ExportKind::CanopenNode,
         ExportKind::Od,
         ExportKind::Eds,
+        ExportKind::Xdd,
         ExportKind::Markdown,
     ];
 
@@ -133,6 +135,7 @@ impl ExportKind {
             ExportKind::CanopenNode => 'n',
             ExportKind::Od => 'o',
             ExportKind::Eds => 'e',
+            ExportKind::Xdd => 'x',
             ExportKind::Markdown => 'm',
         }
     }
@@ -143,6 +146,7 @@ impl ExportKind {
             ExportKind::CanopenNode => "CANopenNode C code (.c + .h)",
             ExportKind::Od => "CanFestival project (.od)",
             ExportKind::Eds => "EDS",
+            ExportKind::Xdd => "CANopenEditor XDD",
             ExportKind::Markdown => "Markdown documentation",
         }
     }
@@ -153,6 +157,7 @@ impl ExportKind {
             ExportKind::CanopenNode => "OD.c".into(),
             ExportKind::Od => "ObjDict.od".into(),
             ExportKind::Eds => format!("{}.eds", ed.project_stem()),
+            ExportKind::Xdd => format!("{}.xdd", ed.project_stem()),
             ExportKind::Markdown => format!("{}.md", ed.project_stem()),
         }
     }
@@ -163,6 +168,7 @@ impl ExportKind {
             ExportKind::CanopenNode => io::export_canopennode(&ed.od, path, DEFAULT_NAME),
             ExportKind::Od => io::export_od(&ed.od, path),
             ExportKind::Eds => io::export_eds(&ed.od, path),
+            ExportKind::Xdd => io::export_xdd(&ed.od, path),
             ExportKind::Markdown => io::export_markdown(&ed.od, path, ed.file_label()),
         }
     }
@@ -321,7 +327,7 @@ impl App {
                 (!o.disabled).to_string(),
                 FieldKind::Bool,
             )
-            .hint("Disabled objects are left out of every export"),
+            .hint("Disabled objects are left out of every export but XDD"),
             Field::new(
                 "callback",
                 "Callback",
@@ -736,6 +742,7 @@ impl App {
         self.mode = Mode::Normal;
         let warnings = match kind {
             ExportKind::CanopenNode => defaults::check(&self.ed.od),
+            ExportKind::Xdd => xdd::warnings(&self.ed.od),
             _ => Vec::new(),
         };
         match kind.run(&self.ed, &path) {
