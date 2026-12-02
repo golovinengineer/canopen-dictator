@@ -13,8 +13,9 @@
 #                                # instead of the project's node name,
 #                                # CANopenNode's <prefix>_RAM instead of OD_RAM
 #       [LINK    <targets>...]   # the stack's headers, linked PUBLIC
-#       [EDS     <file>]         # these two are built by <target>_docs;
-#       [MARKDOWN <file>])       # relative paths are in the current build directory
+#       [EDS     <file>]         # these three are built by <target>_docs;
+#       [XDD     <file>]         # relative paths are in the current build
+#       [MARKDOWN <file>])       # directory
 #
 # The tool is DICTATOR_EXECUTABLE if set, else `dictator` on PATH.
 
@@ -23,7 +24,7 @@ include_guard(GLOBAL)
 find_program(DICTATOR_EXECUTABLE dictator)
 
 function(dictator_add_object_dictionary target)
-  cmake_parse_arguments(PARSE_ARGV 1 arg "" "PROJECT;FORMAT;STACK;NAME;PREFIX;EDS;MARKDOWN" "LINK")
+  cmake_parse_arguments(PARSE_ARGV 1 arg "" "PROJECT;FORMAT;STACK;NAME;PREFIX;EDS;XDD;MARKDOWN" "LINK")
   if(arg_UNPARSED_ARGUMENTS)
     message(FATAL_ERROR "dictator_add_object_dictionary: unknown arguments ${arg_UNPARSED_ARGUMENTS}")
   endif()
@@ -74,6 +75,10 @@ function(dictator_add_object_dictionary target)
   if(arg_EDS)
     list(APPEND docs "${arg_EDS}")
     list(APPEND docs_args --eds "${arg_EDS}")
+  endif()
+  if(arg_XDD)
+    list(APPEND docs "${arg_XDD}")
+    list(APPEND docs_args --xdd "${arg_XDD}")
   endif()
   if(arg_MARKDOWN)
     list(APPEND docs "${arg_MARKDOWN}")

@@ -17,7 +17,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 cmake -S "$here" -B "$build" -DDictator_DIR="$here/../../cmake" -DDICTATOR_EXECUTABLE="$dictator" "$@"
 cmake --build "$build"
 cmake --build "$build" --target od_docs
-test -s "$build/example.eds" && test -s "$build/example.md"
+test -s "$build/example.eds" && test -s "$build/example.xdd" && test -s "$build/example.md"
 
 cmake --build "$build" >"$build/log"
 if grep "Generating ObjDict.c" "$build/log"; then

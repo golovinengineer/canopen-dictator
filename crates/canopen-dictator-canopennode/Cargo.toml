@@ -1,6 +1,6 @@
 [package]
 name = "canopen-dictator-canopennode"
-description = "CANopenNode and CANopenEditor formats for canopen-dictator: XDD import, CANopenNode v4 OD.c/OD.h generator"
+description = "CANopenNode and CANopenEditor formats for canopen-dictator: XDD import and export, CANopenNode v4 OD.c/OD.h generator"
 license = "MIT OR Apache-2.0"
 version.workspace = true
 edition.workspace = true

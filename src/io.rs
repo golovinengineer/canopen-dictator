@@ -120,6 +120,12 @@ pub fn export_eds(od: &ObjectDictionary, path: &Path) -> Result<()> {
     write(path, export::eds::generate(od, &file_name(path)?))
 }
 
+/// CANopenEditor XDD, disabled objects included.
+pub fn export_xdd(od: &ObjectDictionary, path: &Path) -> Result<()> {
+    check_values(od)?;
+    write(path, xdd::generate(od, &file_name(path)?)?)
+}
+
 /// `project_file` is the name shown in the document header.
 pub fn export_markdown(od: &ObjectDictionary, path: &Path, project_file: &str) -> Result<()> {
     check_values(od)?;
@@ -187,6 +193,21 @@ mod tests {
         }
     }
 
+    /// A project from a CanFestival `.od` exports to XDD and comes back with
+    /// all but what XDD has no place for: CanFestival settings, callbacks,
+    /// save flags.
+    #[test]
+    fn od_import_round_trips_through_xdd() {
+        let (mut od, _) = open(&asset("example.od"), None).unwrap();
+        let back = xdd::parse(&xdd::generate(&od, "example.xdd").unwrap()).unwrap();
+        od.canfestival = back.canfestival.clone();
+        for o in od.objects.values_mut() {
+            o.callback = false;
+            o.subs.iter_mut().for_each(|s| s.save = false);
+        }
+        assert_eq!(back, od);
+    }
+
     #[test]
     fn values_that_dont_fit_stop_every_export_and_warn_on_open() {
         let mut od = project::load(&asset("example.objdict")).unwrap();
@@ -194,13 +215,14 @@ mod tests {
 
         let dir = std::env::temp_dir().join(format!("dictator-io-test-{}", std::process::id()));
         type Export = fn(&ObjectDictionary, &Path) -> Result<()>;
-        let exports: [(&str, Export); 5] = [
+        let exports: [(&str, Export); 6] = [
             ("ObjDict.c", export_c),
             ("OD.c", |od, p| {
                 export_canopennode(od, p, canopennode::DEFAULT_NAME)
             }),
             ("example.od", export_od),
             ("example.eds", export_eds),
+            ("example.xdd", export_xdd),
             ("example.md", |od, p| {
                 export_markdown(od, p, "example.objdict")
             }),

@@ -738,7 +738,10 @@ fn draw_popup(f: &mut Frame, app: &App) {
                 Line::styled(" Files", Style::new().bold()),
                 key_line("^S", "save (asks for a file the first time)"),
                 key_line("^O ^N", "open or import .xdd/.eds/.od; new project"),
-                key_line("x", "export C (CanFestival, CANopenNode), .od, EDS, docs"),
+                key_line(
+                    "x",
+                    "export C (CanFestival, CANopenNode), .od, EDS, XDD, docs",
+                ),
                 key_line("q ^C", "quit"),
                 Line::raw(""),
                 Line::styled(

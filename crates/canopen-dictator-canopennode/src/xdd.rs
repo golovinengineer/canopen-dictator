@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! Import of CANopen XDD device descriptions (CiA 311), as written by
-//! CANopenEditor / libedssharp.
+//! Import and export of CANopen XDD device descriptions (CiA 311), as
+//! written by CANopenEditor / libedssharp.
 //!
 //! The XDD splits every object across two lists: `CANopenObjectList` (index,
 //! name, object type, PDO mapping) and `parameterList` (data type, access,
 //! default, limits, description, `CO_*` properties), joined by `uniqueIDRef`.
+//! The export lays the file out as CANopenEditor does and carries what the
+//! import reads, disabled objects included (`CO_disabled`).
 //!
-// TODO: XDD export (backlog).
 // TODO: XDC/XPD variants (actualValue, node id, parameter groups).
 
 use std::collections::HashMap;
+use std::fmt::Write as _;
 use std::path::Path;
 
 use anyhow::{Context, Result, anyhow, bail};
@@ -92,7 +94,7 @@ fn find<'a>(doc: &'a Document<'a>, name: &str) -> Option<Node<'a, 'a>> {
 }
 
 fn text(n: Node) -> String {
-    n.text().unwrap_or("").replace("\r\n", "\n")
+    n.text().unwrap_or("").to_string()
 }
 
 fn parse_param(n: Node) -> Param {
@@ -298,4 +300,481 @@ pub fn parse(xml: &str) -> Result<ObjectDictionary> {
         od.objects.insert(index, obj);
     }
     Ok(od)
+}
+
+// --- export -------------------------------------------------------------------
+
+fn type_tag(t: DataType) -> &'static str {
+    match t {
+        DataType::Boolean => "BOOL",
+        DataType::I8 => "SINT",
+        DataType::I16 => "INT",
+        DataType::I32 => "DINT",
+        DataType::I64 => "LINT",
+        DataType::U8 => "USINT",
+        DataType::U16 => "UINT",
+        DataType::U32 => "UDINT",
+        DataType::U64 => "ULINT",
+        DataType::Real32 => "REAL",
+        DataType::Real64 => "LREAL",
+        DataType::VisibleString => "STRING",
+        DataType::UnicodeString => "WSTRING",
+        DataType::OctetString | DataType::Domain => "BITSTRING",
+    }
+}
+
+fn pdo_name(p: PdoMapping) -> &'static str {
+    match p {
+        PdoMapping::No => "no",
+        PdoMapping::Optional => "optional",
+        PdoMapping::Tpdo => "TPDO",
+        PdoMapping::Rpdo => "RPDO",
+    }
+}
+
+/// `s` as XML text, or with `attr` as a double-quoted attribute value, in
+/// which line breaks and tabs survive only as character references.
+fn esc(s: &str, attr: bool) -> String {
+    let mut o = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            '&' => o.push_str("&amp;"),
+            '<' => o.push_str("&lt;"),
+            '>' => o.push_str("&gt;"),
+            '"' if attr => o.push_str("&quot;"),
+            '\n' | '\t' if attr => {
+                let _ = write!(o, "&#{};", c as u32);
+            }
+            '\r' => o.push_str("&#13;"),
+            c => o.push(c),
+        }
+    }
+    o
+}
+
+/// The start of a `parameter`: read access is the default and left out;
+/// a description takes the place of the label, which repeats the name.
+fn param_start(o: &mut String, uid: &str, access: Access, name: &str, description: &str) {
+    let access = match access {
+        Access::Ro => "",
+        Access::Wo => " access=\"write\"",
+        Access::Rw => " access=\"readWrite\"",
+        Access::Rwr => " access=\"readWriteInput\"",
+        Access::Rww => " access=\"readWriteOutput\"",
+        Access::Const => " access=\"const\"",
+    };
+    let _ = writeln!(o, "          <q1:parameter uniqueID=\"{uid}\"{access}>");
+    if description.is_empty() {
+        let _ = writeln!(
+            o,
+            "            <label lang=\"en\">{}</label>",
+            esc(name, false)
+        );
+    } else {
+        let _ = writeln!(
+            o,
+            "            <description lang=\"en\">{}</description>",
+            esc(description, false)
+        );
+    }
+}
+
+/// A value's data type, default and limits.
+fn write_value(o: &mut String, s: &SubObject) {
+    let _ = writeln!(o, "            <{} />", type_tag(s.data_type));
+    // A BITSTRING with a default reads back as an OCTET_STRING.
+    if !s.default.is_empty() && s.data_type != DataType::Domain {
+        let _ = writeln!(
+            o,
+            "            <q1:defaultValue value=\"{}\" />",
+            esc(&s.default, true)
+        );
+    }
+    if !s.min.is_empty() || !s.max.is_empty() {
+        o.push_str("            <q1:allowedValues>\n              <q1:range>\n");
+        for (tag, v) in [("minValue", &s.min), ("maxValue", &s.max)] {
+            if !v.is_empty() {
+                let _ = writeln!(o, "                <{tag} value=\"{}\" />", esc(v, true));
+            }
+        }
+        o.push_str("              </q1:range>\n            </q1:allowedValues>\n");
+    }
+}
+
+fn property(o: &mut String, name: &str, value: &str) {
+    if !value.is_empty() {
+        let _ = writeln!(
+            o,
+            "            <q1:property name=\"{name}\" value=\"{}\" />",
+            esc(value, true)
+        );
+    }
+}
+
+fn object_properties(o: &mut String, obj: &Object) {
+    property(o, "CO_disabled", if obj.disabled { "true" } else { "" });
+    property(o, "CO_countLabel", &obj.count_label);
+    property(o, "CO_storageGroup", &obj.storage_group);
+    property(o, "CO_flagsPDO", if obj.flags_pdo { "true" } else { "" });
+}
+
+fn string_length(o: &mut String, s: &SubObject) {
+    if s.string_length_min > 0 {
+        property(o, "CO_stringLengthMin", &s.string_length_min.to_string());
+    }
+}
+
+fn profile_header(o: &mut String, identification: &str, class: &str) {
+    let _ = writeln!(
+        o,
+        "  <ISO15745Profile>
+    <ProfileHeader xmlns=\"\">
+      <ProfileIdentification>{identification}</ProfileIdentification>
+      <ProfileRevision>1.1</ProfileRevision>
+      <ProfileName />
+      <ProfileSource />
+      <ProfileClassID>{class}</ProfileClassID>
+      <ISO15745Reference>
+        <ISO15745Part>1</ISO15745Part>
+        <ISO15745Edition>1</ISO15745Edition>
+        <ProfileTechnology>CANopen</ProfileTechnology>
+      </ISO15745Reference>
+    </ProfileHeader>"
+    );
+}
+
+/// Where `s` of the object at `index` is, as messages name it.
+fn at(index: u16, obj: &Object, s: &SubObject) -> String {
+    if obj.kind == ObjectKind::Var {
+        format!("0x{index:04X}")
+    } else {
+        format!("0x{index:04X} sub 0x{:02X}", s.sub)
+    }
+}
+
+/// What the XDD changes: a DOMAIN's default isn't kept, and an
+/// OCTET_STRING without a default reads back as a DOMAIN.
+pub fn warnings(od: &ObjectDictionary) -> Vec<String> {
+    let mut warnings = Vec::new();
+    for (index, obj) in &od.objects {
+        for s in &obj.subs {
+            match s.data_type {
+                DataType::Domain if !s.default.is_empty() => warnings.push(format!(
+                    "{}: the XDD doesn't keep a DOMAIN's default",
+                    at(*index, obj, s)
+                )),
+                DataType::OctetString if s.default.is_empty() => warnings.push(format!(
+                    "{}: an OCTET_STRING without a default reads back from the XDD as a DOMAIN",
+                    at(*index, obj, s)
+                )),
+                _ => {}
+            }
+        }
+    }
+    warnings
+}
+
+/// Fails on a character XML 1.0 can't carry in any text the export writes.
+fn check_chars(od: &ObjectDictionary, file_name: &str) -> Result<()> {
+    let check = |at: &str, field: &str, v: &str| {
+        let bad = |c: &char| {
+            matches!(c, '\0'..='\u{1f}' | '\u{fffe}' | '\u{ffff}')
+                && !matches!(c, '\t' | '\n' | '\r')
+        };
+        match v.chars().find(bad) {
+            Some(c) => bail!(
+                "not exported: {at}: {field} has U+{:04X}, which an XDD can't carry",
+                c as u32
+            ),
+            None => Ok(()),
+        }
+    };
+    let d = &od.device;
+    for (field, v) in [
+        ("file name", file_name),
+        ("created by", &d.created_by),
+        ("file version", &d.file_version),
+        ("vendor name", &d.vendor_name),
+        ("vendor id", &d.vendor_id),
+        ("product name", &d.product_name),
+        ("product id", &d.product_id),
+        ("description", &d.description),
+    ] {
+        check("device", field, v)?;
+    }
+    for (index, obj) in &od.objects {
+        let o = format!("0x{index:04X}");
+        for (field, v) in [
+            ("name", &obj.name),
+            ("description", &obj.description),
+            ("count label", &obj.count_label),
+            ("storage group", &obj.storage_group),
+        ] {
+            check(&o, field, v)?;
+        }
+        for s in &obj.subs {
+            let at = at(*index, obj, s);
+            // A VAR's name and description are the object's.
+            if obj.kind != ObjectKind::Var {
+                check(&at, "name", &s.name)?;
+                check(&at, "description", &s.description)?;
+            }
+            for (field, v) in [("default", &s.default), ("min", &s.min), ("max", &s.max)] {
+                check(&at, field, v)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The XDD of `od`, every object included, disabled ones marked so;
+/// `file_name` goes into the file. The project's creation time stands in
+/// for the modification time too, so an unchanged project exports
+/// identically.
+pub fn generate(od: &ObjectDictionary, file_name: &str) -> Result<String> {
+    check_chars(od, file_name)?;
+    let d = &od.device;
+    // No time zone: the project's time doesn't say which one it is in.
+    let (date, time) = match split_timestamp(&d.created) {
+        Some((y, m, day, h, min, s)) => (
+            format!("{y:04}-{m:02}-{day:02}"),
+            format!("{h:02}:{min:02}:{s:02}"),
+        ),
+        None => ("2000-01-01".into(), "00:00:00".into()),
+    };
+    let body = format!(
+        "formatName=\"CANopen\" formatVersion=\"1.0\" fileName=\"{}\" fileCreator=\"{}\" \
+         fileCreationDate=\"{date}\" fileCreationTime=\"{time}\" fileModifiedBy=\"\" \
+         fileModificationDate=\"{date}\" fileModificationTime=\"{time}\" fileVersion=\"{}\" \
+         supportedLanguages=\"en\" xmlns=\"\"",
+        esc(file_name, true),
+        esc(&d.created_by, true),
+        esc(&d.file_version, true)
+    );
+    let mut o = String::new();
+    o.push_str(
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?>
+<!--File is generated by Dictator, URL: https://github.com/golovinengineer/canopen-dictator-->
+<!--File includes additional custom properties for CANopenNode, CANopen protocol stack, URL: https://github.com/CANopenNode/CANopenNode-->
+<ISO15745ProfileContainer xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\" xmlns=\"http://www.canopen.org/xml/1.1\">\n",
+    );
+
+    // --- device profile ----------------------------------------------------
+    profile_header(&mut o, "CANopen device profile", "Device");
+    let _ = writeln!(
+        o,
+        "    <ProfileBody xmlns:q1=\"http://www.canopen.org/xml/1.1\" \
+         xsi:type=\"q1:ProfileBody_Device_CANopen\" {body}>\n      <q1:DeviceIdentity>"
+    );
+    for (tag, v) in [
+        ("vendorName", &d.vendor_name),
+        ("vendorID", &d.vendor_id),
+        ("productName", &d.product_name),
+        ("productID", &d.product_id),
+    ] {
+        let _ = writeln!(o, "        <q1:{tag}>{}</q1:{tag}>", esc(v, false));
+    }
+    if !d.description.is_empty() {
+        let _ = writeln!(
+            o,
+            "        <q1:productText>\n          <description lang=\"en\">{}</description>\n        </q1:productText>",
+            esc(&d.description, false)
+        );
+    }
+    // The project keeps no versions; CANopenEditor always writes the three.
+    for v in ["SW", "FW", "HW"] {
+        let _ = writeln!(o, "        <q1:version versionType=\"{v}\" />");
+    }
+    o.push_str(
+        "      </q1:DeviceIdentity>
+      <q1:DeviceFunction>
+        <q1:capabilities>
+          <q1:characteristicsList>
+            <q1:characteristic>
+              <q1:characteristicName>
+                <label lang=\"en\">SW library</label>
+              </q1:characteristicName>
+              <q1:characteristicContent>
+                <label lang=\"en\">libedssharp</label>
+              </q1:characteristicContent>
+              <q1:characteristicContent>
+                <label lang=\"en\">CANopenNode</label>
+              </q1:characteristicContent>
+            </q1:characteristic>
+          </q1:characteristicsList>
+        </q1:capabilities>
+      </q1:DeviceFunction>
+      <q1:ApplicationProcess>
+        <q1:dataTypeList>\n",
+    );
+    // ARRAYs first, then RECORDs, as CANopenEditor orders them.
+    for (index, obj) in od
+        .objects
+        .iter()
+        .filter(|(_, o)| o.kind == ObjectKind::Array)
+    {
+        let element = obj.subs.iter().find(|s| s.sub > 0).or(obj.subs.first());
+        let _ = writeln!(
+            o,
+            "          <q1:array name=\"{}\" uniqueID=\"UID_ARR_{index:04X}\">
+            <q1:subrange lowerLimit=\"0\" upperLimit=\"{}\" />
+            <{} />
+          </q1:array>",
+            esc(&obj.name, true),
+            obj.max_sub(),
+            type_tag(element.map_or(DataType::U8, |s| s.data_type))
+        );
+    }
+    for (index, obj) in od
+        .objects
+        .iter()
+        .filter(|(_, o)| o.kind == ObjectKind::Record)
+    {
+        let _ = writeln!(
+            o,
+            "          <q1:struct name=\"{}\" uniqueID=\"UID_REC_{index:04X}\">",
+            esc(&obj.name, true)
+        );
+        for s in &obj.subs {
+            let _ = writeln!(
+                o,
+                "            <q1:varDeclaration name=\"{}\" uniqueID=\"UID_RECSUB_{index:04X}{:02X}\">
+              <{} />
+            </q1:varDeclaration>",
+                esc(&s.name, true),
+                s.sub,
+                type_tag(s.data_type)
+            );
+        }
+        let _ = writeln!(o, "          </q1:struct>");
+    }
+    let _ = writeln!(o, "        </q1:dataTypeList>\n        <q1:parameterList>");
+    for (index, obj) in &od.objects {
+        let uid = format!("UID_OBJ_{index:04X}");
+        if obj.kind == ObjectKind::Var {
+            let Some(s) = obj.subs.first() else { continue };
+            param_start(&mut o, &uid, s.access, &obj.name, &obj.description);
+            write_value(&mut o, s);
+            object_properties(&mut o, obj);
+            string_length(&mut o, s);
+            let _ = writeln!(o, "          </q1:parameter>");
+            continue;
+        }
+        let kind = if obj.kind == ObjectKind::Array {
+            "ARR"
+        } else {
+            "REC"
+        };
+        // An ARRAY or RECORD itself has no access: read, the default.
+        param_start(&mut o, &uid, Access::Ro, &obj.name, &obj.description);
+        let _ = writeln!(
+            o,
+            "            <q1:dataTypeIDRef uniqueIDRef=\"UID_{kind}_{index:04X}\" />"
+        );
+        object_properties(&mut o, obj);
+        let _ = writeln!(o, "          </q1:parameter>");
+        for s in &obj.subs {
+            let uid = format!("UID_SUB_{index:04X}{:02X}", s.sub);
+            param_start(&mut o, &uid, s.access, &s.name, &s.description);
+            write_value(&mut o, s);
+            string_length(&mut o, s);
+            let _ = writeln!(o, "          </q1:parameter>");
+        }
+    }
+    o.push_str(
+        "        </q1:parameterList>
+      </q1:ApplicationProcess>
+    </ProfileBody>
+  </ISO15745Profile>\n",
+    );
+
+    // --- communication network profile ---------------------------------------
+    profile_header(
+        &mut o,
+        "CANopen communication network profile",
+        "CommunicationNetwork",
+    );
+    let _ = writeln!(
+        o,
+        "    <ProfileBody xmlns:q2=\"http://www.canopen.org/xml/1.1\" \
+         xsi:type=\"q2:ProfileBody_CommunicationNetwork_CANopen\" {body}>
+      <ApplicationLayers>
+        <q2:CANopenObjectList>"
+    );
+    for (index, obj) in &od.objects {
+        let name = esc(&obj.name, true);
+        if obj.kind == ObjectKind::Var {
+            let pdo = obj.subs.first().map_or(PdoMapping::No, |s| s.pdo);
+            let _ = writeln!(
+                o,
+                "          <CANopenObject index=\"{index:04X}\" name=\"{name}\" objectType=\"7\" \
+                 PDOmapping=\"{}\" uniqueIDRef=\"UID_OBJ_{index:04X}\" />",
+                pdo_name(pdo)
+            );
+            continue;
+        }
+        let _ = writeln!(
+            o,
+            "          <CANopenObject index=\"{index:04X}\" name=\"{name}\" objectType=\"{}\" \
+             uniqueIDRef=\"UID_OBJ_{index:04X}\" subNumber=\"{}\">",
+            obj.kind.code(),
+            obj.subs.len()
+        );
+        for s in &obj.subs {
+            let _ = writeln!(
+                o,
+                "            <CANopenSubObject subIndex=\"{:02X}\" name=\"{}\" objectType=\"7\" \
+                 PDOmapping=\"{}\" uniqueIDRef=\"UID_SUB_{index:04X}{:02X}\" />",
+                s.sub,
+                esc(&s.name, true),
+                pdo_name(s.pdo),
+                s.sub
+            );
+        }
+        let _ = writeln!(o, "          </CANopenObject>");
+    }
+    let _ = writeln!(o, "        </q2:CANopenObjectList>\n        <dummyUsage>");
+    for i in 1..=7 {
+        let on = d.dummy_usage.contains(&i) as u8;
+        let _ = writeln!(o, "          <dummy entry=\"Dummy{i:04}={on}\" />");
+    }
+    let _ = writeln!(
+        o,
+        "        </dummyUsage>
+      </ApplicationLayers>
+      <TransportLayers>
+        <PhysicalLayer>
+          <baudRate>"
+    );
+    for b in &d.baud_rates {
+        let _ = writeln!(o, "            <supportedBaudRate value=\"{b} Kbps\" />");
+    }
+    let _ = write!(
+        o,
+        "          </baudRate>
+        </PhysicalLayer>
+      </TransportLayers>
+      <NetworkManagement>
+        <CANopenGeneralFeatures granularity=\"{}\" nrOfRxPDO=\"{}\" nrOfTxPDO=\"{}\"{} />
+        <CANopenMasterFeatures{} />
+      </NetworkManagement>
+    </ProfileBody>
+  </ISO15745Profile>
+</ISO15745ProfileContainer>
+",
+        d.granularity,
+        d.rpdo_count,
+        d.tpdo_count,
+        if d.lss_slave {
+            " layerSettingServiceSlave=\"true\""
+        } else {
+            ""
+        },
+        if d.lss_master {
+            " layerSettingServiceMaster=\"true\""
+        } else {
+            ""
+        }
+    );
+    Ok(o)
 }

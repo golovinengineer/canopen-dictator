@@ -14,8 +14,8 @@ use std::rc::Rc;
 use anyhow::Result;
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
-use canopen_dictator_canopennode::defaults;
 use canopen_dictator_canopennode::gen_c::DEFAULT_NAME;
+use canopen_dictator_canopennode::{defaults, xdd};
 use canopen_dictator_core::editor::{self, Editor, ListRow, SettingField};
 use canopen_dictator_core::model::*;
 use canopen_dictator_core::project;
@@ -813,6 +813,11 @@ pub fn run(initial: Option<PathBuf>) -> Result<()> {
     on!(on_export_eds, |g| {
         let name = format!("{}.eds", g.editor.borrow().project_stem());
         g.export("EDS", &name, "eds", &[], io::export_eds)
+    });
+    on!(on_export_xdd, |g| {
+        let name = format!("{}.xdd", g.editor.borrow().project_stem());
+        let warnings = xdd::warnings(&g.editor.borrow().od);
+        g.export("CANopenEditor XDD", &name, "xdd", &warnings, io::export_xdd)
     });
     on!(on_export_docs, |g| {
         let stem = g.editor.borrow().project_stem();

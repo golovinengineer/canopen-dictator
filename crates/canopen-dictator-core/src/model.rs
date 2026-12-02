@@ -309,7 +309,8 @@ impl SubObject {
 pub struct Object {
     pub name: String,
     pub kind: ObjectKind,
-    /// Kept in the project but left out of every export.
+    /// Kept in the project but left out of every export except XDD, which
+    /// marks it disabled as CANopenEditor does.
     pub disabled: bool,
     /// CanFestival: generate an `ODCallback_t` array for this object.
     pub callback: bool,
@@ -478,7 +479,8 @@ impl ObjectDictionary {
     /// every default outside its limits or minimum above its maximum
     /// ([`check_limits`]). Exports
     /// refuse to run while there are any; imports report them as warnings.
-    /// Disabled objects are left out, as they are left out of every export.
+    /// Disabled objects are left out: only XDD exports them, with their
+    /// values as they are.
     pub fn value_problems(&self) -> Vec<String> {
         let mut problems = Vec::new();
         for (index, obj) in self.enabled() {

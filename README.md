@@ -12,8 +12,8 @@
 A cross-platform CANopen object dictionary editor. You edit the dictionary
 in a plain-text project file that stays readable in git diffs. Dictator
 imports existing projects from other tools, and from the project file it
-generates the C object dictionary for your CANopen stack, EDS and Markdown
-docs.
+generates the C object dictionary for your CANopen stack, EDS, XDD and
+Markdown docs.
 
 It runs as a desktop window (Slint) or as a terminal UI (Ratatui) from the
 same binary. A small command line handles imports and exports in scripts and
@@ -46,7 +46,8 @@ Dictator aims to be one editor for all of them:
   so it runs on any CI runner or headless box.
 - **Many formats in, many out.** Bring in a CANopenEditor XDD, an EDS or a
   CanFestival `.od`. From one project, generate EDS for integrators,
-  Markdown docs, and the C object dictionary for your stack.
+  Markdown docs, an XDD to take back to CANopenEditor, and the C object
+  dictionary for your stack.
 - **C library for your stack.** CanFestival-family C is done: Dictator
   targets [co_stack](https://github.com/RoboticsHardwareSolutions/co_stack),
   a CanFestival fork that diverged from CanFestival 3.x, and its output is
@@ -75,15 +76,12 @@ Dictator aims to be one editor for all of them:
 | Format | Import | Export | Notes |
 | --- | :---: | :---: | --- |
 | `*.objdict` (Dictator project) | ✓ | ✓ | the native format, TOML; `*.objdict.toml` opens too |
-| CANopenEditor XDD (4.x) | ✓ | | |
+| CANopenEditor XDD (4.x) | ✓ | ✓ | CANopenEditor's layout; disabled objects kept |
 | CanFestival `.od` | ✓ | ✓ | opens in CanFestival 3.x `objdictedit` |
 | CanFestival C (`.c` + `.h`) | | ✓ | for co_stack; token-identical to `gen_cfile` |
 | CANopenNode v4 C (`OD.c` + `OD.h`) | | ✓ | token-identical to CANopenEditor's |
 | EDS | ✓ | ✓ | CANopenEditor's layout |
 | Markdown documentation | | ✓ | CANopenEditor's layout |
-
-XDD export is planned; see
-[the issue tracker](https://github.com/golovinengineer/canopen-dictator/issues).
 
 The project file is TOML under its own extension. To keep TOML highlighting,
 add this line to the repository's `.gitattributes` for GitHub:
@@ -313,7 +311,7 @@ Press `?` in the app for this list.
 | `N` | fill in CANopenNode count labels and storage groups |
 | `Ctrl-S` | save (asks for a file name the first time) |
 | `Ctrl-O` / `Ctrl-N` | open a project or import `.xdd` / `.eds` / `.od` / new project |
-| `x` | export CanFestival or CANopenNode C, `.od`, EDS or Markdown |
+| `x` | export CanFestival or CANopenNode C, `.od`, EDS, XDD or Markdown |
 | `q` `Ctrl-C` | quit (asks about unsaved changes) |
 
 Text fields take readline keys: `Ctrl-A`/`Ctrl-E` to jump to the start or
@@ -323,7 +321,7 @@ complete paths with `Tab` and expand `~`.
 ## Command line
 
 ```
-dictator export PROJECT [--format FORMAT] [--c FILE.c] [--stack STACK] [--canopennode FILE.c] [--od FILE.od] [--eds FILE.eds] [--md FILE.md] [--prefix NAME] [--strict]
+dictator export PROJECT [--format FORMAT] [--c FILE.c] [--stack STACK] [--canopennode FILE.c] [--od FILE.od] [--eds FILE.eds] [--xdd FILE.xdd] [--md FILE.md] [--prefix NAME] [--strict]
 dictator check PROJECT [--format FORMAT] [--strict]
 dictator import FILE.xdd|FILE.eds|FILE.od OUT.objdict [--format FORMAT]
 dictator canopennode-defaults PROJECT
@@ -334,7 +332,10 @@ dictator --version
 
 `export` writes every requested file in one run, and `--c` and
 `--canopennode` (CANopenNode v4) write the matching `.h` next to the
-`.c`. `--stack` is the stack `--c` generates for: `co_stack` (the
+`.c`. `--xdd` writes a CANopenEditor XDD with every object, disabled ones
+marked as such (CanFestival settings, callbacks and save flags have no place
+in it); it warns about a DOMAIN's default, which the XDD doesn't keep, and
+an OCTET_STRING without a default, which reads back as a DOMAIN. `--stack` is the stack `--c` generates for: `co_stack` (the
 default), the CanFestival fork Dictator's CanFestival C is written for, or
 `canopennode`, the same as `--canopennode`; `canfestival`, current upstream
 CanFestival, isn't supported yet. `--format` (`toml` for a `.objdict`
@@ -349,7 +350,7 @@ Importing a `.od` can give warnings about what could not be carried over,
 and `--canopennode` warns about count labels that differ from
 CANopenNode's table of them (`doc/objectDictionary.md`) and about a missing
 `NMT`, `EM`, `HB_PROD` or `EM_PROD` object, which its `CANopen.c` needs;
-with `--strict` they make `export` fail without writing anything, so a
+with `--strict` they, and the `--xdd` warnings, make `export` fail without writing anything, so a
 build stops on them rather than on the C compiler's `#error`.
 `canopennode-defaults` fills in, where they are empty, the count labels
 CANopenNode needs on the standard objects (`NMT` on 0x1000, `RPDO` on
@@ -469,6 +470,7 @@ dictator_add_object_dictionary(od
     STACK    co_stack          # or canopennode
     LINK     canfestival       # your target that provides the stack's headers
     EDS      device.eds        # optional, built by `od_docs`
+    XDD      device.xdd        # optional, built by `od_docs`
     MARKDOWN device.md)        # optional, built by `od_docs`
 target_link_libraries(firmware PRIVATE od)
 ```
@@ -476,8 +478,9 @@ target_link_libraries(firmware PRIVATE od)
 `od` is a static library built from `<build>/od/ObjDict.c`; linking it makes
 `#include "ObjDict.h"` work and brings the `LINK` targets along. The code is
 regenerated only when the project file or the `dictator` binary changes,
-always with `--strict`. `EDS` and `MARKDOWN` paths are relative to the current
-build directory; `cmake --build build --target od_docs` writes them.
+always with `--strict`. `EDS`, `XDD` and `MARKDOWN` paths are relative to
+the current build directory; `cmake --build build --target od_docs` writes
+them.
 `FORMAT toml|xdd|od|eds` (`--format`) says what `PROJECT` is when its
 extension doesn't.
 
@@ -620,7 +623,7 @@ cargo run -- --gui path/to/project    # the window (a plain `cargo run` in a ter
 | --- | --- | --- |
 | `canopen-dictator` (repository root) | GUI, terminal UI and command line (the `dictator` binary) | MIT OR Apache-2.0 |
 | `crates/canopen-dictator-core` | model, project file, editing session, EDS import, EDS and Markdown export | MIT OR Apache-2.0 |
-| `crates/canopen-dictator-canopennode` | CANopenNode and CANopenEditor formats: XDD import, CANopenNode v4 `OD.c`/`OD.h` | MIT OR Apache-2.0 |
+| `crates/canopen-dictator-canopennode` | CANopenNode and CANopenEditor formats: XDD import and export, CANopenNode v4 `OD.c`/`OD.h` | MIT OR Apache-2.0 |
 | `crates/canopen-dictator-canfestival` | CanFestival C generator, `.od` import and export, a port of CanFestival `objdictgen` | LGPL-2.1-or-later |
 
 Both front ends drive the same editing session
@@ -667,4 +670,4 @@ The GUI uses [Slint](https://slint.dev) under the Slint Royalty-free License
 condition.
 
 The authors of Dictator place no licence conditions on the files you
-generate with it (C, `.od`, EDS, Markdown).
+generate with it (C, `.od`, EDS, XDD, Markdown).
