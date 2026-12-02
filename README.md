@@ -330,13 +330,14 @@ dictator --help
 dictator --version
 ```
 
-`export` writes every requested file in one run, and `--c` and
+`export` writes every requested file in one run. With no output flags, it uses
+the project's `[export]` paths, resolved relative to the project file. Explicit
+output flags ignore the stored paths. `--c` and
 `--canopennode` (CANopenNode v4) write the matching `.h` next to the
 `.c`. `--xdd` writes a CANopenEditor XDD with every object, disabled ones
 marked as such (CanFestival settings, callbacks and save flags have no place
 in it); it warns about a DOMAIN's default, which the XDD doesn't keep, and
-an OCTET_STRING without a default, which reads back as a DOMAIN. `--stack` is the stack `--c` generates for: `co_stack` (the
-default), the CanFestival fork Dictator's CanFestival C is written for, or
+an OCTET_STRING without a default, which reads back as a DOMAIN. `--stack` is the stack `--c` generates for: the project's `[export]` stack, else `co_stack`, the CanFestival fork Dictator's CanFestival C is written for, or
 `canopennode`, the same as `--canopennode`; `canfestival`, current upstream
 CanFestival, isn't supported yet. `--format` (`toml` for a `.objdict`
 project, `xdd` for `.xdd`/`.xdc`/`.xpd`, `od` or `eds`) says what the input
@@ -484,7 +485,8 @@ them.
 `FORMAT toml|xdd|od|eds` (`--format`) says what `PROJECT` is when its
 extension doesn't.
 
-`STACK` is required: `co_stack` (`--c`) or `canopennode` (`--canopennode`).
+`STACK` is `co_stack` (`--c`) or `canopennode` (`--canopennode`). It may be
+omitted when a TOML project (`.objdict`, `.objdict.toml`) names a stack in `[export]`.
 `STACK canfestival` meant co_stack up to Dictator 0.4; it now stops the
 configure step and asks for `STACK co_stack`, since current upstream
 CanFestival is a different stack, not supported yet. `NAME` is the file name,
@@ -533,8 +535,8 @@ difference. [`tests/cmake/`](tests/cmake/) is a working example.
 
 ## The project file
 
-A project holds device information, CanFestival generator settings and one
-table per object:
+A project holds device information, CanFestival generator settings, optional
+export setup and one table per object:
 
 ```toml
 format = 1
@@ -550,6 +552,11 @@ tpdo_count = 4
 node_name = "ExampleDevice"
 node_id = 0
 node_type = "slave"
+
+[export]
+stack = "co_stack"
+c = "generated/ObjDict.c"
+eds = "generated/Example.eds"
 
 [object.0x1017]
 name = "Producer heartbeat time"
@@ -596,6 +603,11 @@ tool's naming rules. Two things can be surprising:
 
 The [architecture notes](docs/ARCHITECTURE.md#what-canfestival-compatible-means-here)
 lists every rule and the few deliberate differences from the Python tool.
+
+The window and terminal UI keep the export setup editable: choose the C stack
+in the settings view, and each one-off export remembers its target. In the GUI,
+**File → Export Again** (Control+E) regenerates every remembered target. In the
+TUI, open the export popup with `x` and press `a` for the same action. After Save As to another directory, relative targets resolve against the new directory; targets stored before the first save stay absolute.
 
 ## Status
 

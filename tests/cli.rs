@@ -174,6 +174,77 @@ fn export_canopennode_writes_c_and_h_named_by_prefix() {
 }
 
 #[test]
+fn export_uses_and_overrides_project_setup() {
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/example/example.objdict");
+    let dir =
+        std::env::temp_dir().join(format!("dictator-cli-export-setup-{}", std::process::id()));
+    let project = dir.join("device.objdict");
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut text = std::fs::read_to_string(source).unwrap();
+    text = text.replace(
+        "[object.0x200D]\nname = \"Demo unicode string\"",
+        "[object.0x200D]\nname = \"Demo unicode string\"\ndisabled = true",
+    );
+    let marker = text.find("\n[object.").unwrap();
+    text.insert_str(
+        marker,
+        "\n[export]\nstack = \"canopennode\"\nc = \"gen/OD.c\"\neds = \"out.eds\"\n",
+    );
+    std::fs::write(&project, text).unwrap();
+
+    let run = |args: &[&std::ffi::OsStr]| {
+        Command::new(env!("CARGO_BIN_EXE_dictator"))
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let out = run(&["export".as_ref(), project.as_ref()]);
+    assert!(out.status.success(), "{out:?}");
+    assert!(dir.join("gen/OD.c").exists());
+    assert!(dir.join("gen/OD.h").exists());
+    assert!(dir.join("out.eds").exists());
+    assert!(
+        std::fs::read_to_string(dir.join("gen/OD.c"))
+            .unwrap()
+            .contains("#include \"OD.h\"")
+    );
+
+    std::fs::remove_file(dir.join("out.eds")).unwrap();
+    let explicit = dir.join("explicit/OD.c");
+    let out = run(&[
+        "export".as_ref(),
+        project.as_ref(),
+        "--c".as_ref(),
+        explicit.as_ref(),
+    ]);
+    assert!(out.status.success(), "{out:?}");
+    assert!(explicit.exists());
+    assert!(!dir.join("out.eds").exists());
+    assert!(
+        std::fs::read_to_string(&explicit)
+            .unwrap()
+            .contains("#include \"OD.h\"")
+    );
+
+    let co_stack = dir.join("co/ObjDict.c");
+    let out = run(&[
+        "export".as_ref(),
+        project.as_ref(),
+        "--c".as_ref(),
+        co_stack.as_ref(),
+        "--stack".as_ref(),
+        "co_stack".as_ref(),
+    ]);
+    assert!(out.status.success(), "{out:?}");
+    assert!(
+        std::fs::read_to_string(&co_stack)
+            .unwrap()
+            .contains("#include \"ObjDict.h\"")
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn format_overrides_the_extension_and_stack_picks_what_c_generates() {
     let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/example");
     let dir = std::env::temp_dir().join(format!("dictator-cli-format-{}", std::process::id()));

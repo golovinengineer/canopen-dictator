@@ -158,6 +158,15 @@ pub fn apply_setting(od: &mut ObjectDictionary, key: &str, value: &str) -> Resul
     let v = value.to_string();
     let (d, c) = (&mut od.device, &mut od.canfestival);
     match key {
+        "stack" => {
+            od.export.stack = if value.is_empty() {
+                None
+            } else {
+                Some(Stack::from_short(value).ok_or_else(|| {
+                    anyhow!("unknown stack {value} (supported: co_stack, canopennode)")
+                })?)
+            }
+        }
         "vendor_name" => d.vendor_name = v,
         "vendor_id" => d.vendor_id = v,
         "product_name" => d.product_name = v,

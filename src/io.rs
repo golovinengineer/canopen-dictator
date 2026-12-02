@@ -2,17 +2,156 @@
 
 //! File-level operations shared by the GUI, the terminal UI and the command line.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow, bail};
 
 use canopen_dictator_canfestival as canfestival;
 use canopen_dictator_canopennode::{gen_c as canopennode, xdd};
 use canopen_dictator_core::model::ObjectDictionary;
+#[cfg(any(feature = "gui", feature = "tui"))]
+use canopen_dictator_core::model::Stack;
 use canopen_dictator_core::{eds, export, project};
 
 /// File extensions (lowercase) that are imported rather than opened.
 pub const IMPORT_EXTENSIONS: [&str; 5] = ["xdd", "xdc", "xpd", "eds", "od"];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ExportTarget {
+    C,
+    Od,
+    Eds,
+    Markdown,
+    Xdd,
+}
+
+impl ExportTarget {
+    #[cfg(any(feature = "gui", feature = "tui"))]
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::C => "C",
+            Self::Od => "CanFestival .od",
+            Self::Eds => "EDS",
+            Self::Markdown => "Markdown",
+            Self::Xdd => "XDD",
+        }
+    }
+
+    #[cfg(any(feature = "gui", feature = "tui"))]
+    pub fn slot(self, setup: &mut canopen_dictator_core::model::ExportSetup) -> &mut String {
+        match self {
+            Self::C => &mut setup.c,
+            Self::Od => &mut setup.od,
+            Self::Eds => &mut setup.eds,
+            Self::Markdown => &mut setup.md,
+            Self::Xdd => &mut setup.xdd,
+        }
+    }
+
+    pub fn option(self) -> &'static str {
+        match self {
+            Self::C => "--c",
+            Self::Od => "--od",
+            Self::Eds => "--eds",
+            Self::Markdown => "--md",
+            Self::Xdd => "--xdd",
+        }
+    }
+}
+
+/// Resolve stored targets relative to the project, preserving absolute paths.
+pub fn export_targets(
+    od: &ObjectDictionary,
+    project_path: Option<&Path>,
+) -> Vec<(ExportTarget, PathBuf)> {
+    let base = project_path
+        .and_then(Path::parent)
+        .unwrap_or_else(|| Path::new(""));
+    [
+        (ExportTarget::C, &od.export.c),
+        (ExportTarget::Od, &od.export.od),
+        (ExportTarget::Eds, &od.export.eds),
+        (ExportTarget::Markdown, &od.export.md),
+        (ExportTarget::Xdd, &od.export.xdd),
+    ]
+    .into_iter()
+    .filter(|(_, path)| !path.is_empty())
+    .map(|(kind, path)| (kind, base.join(path)))
+    .collect()
+}
+
+/// Store a target below the project directory relatively; otherwise keep it absolute.
+#[cfg(any(feature = "gui", feature = "tui"))]
+pub fn stored_export_path(project_path: Option<&Path>, path: &Path) -> String {
+    let absolute = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
+    let base = project_path.and_then(|p| std::path::absolute(p).ok());
+    let stored = base
+        .as_deref()
+        .and_then(Path::parent)
+        .and_then(|dir| absolute.strip_prefix(dir).ok())
+        .unwrap_or(&absolute);
+    let s = stored.to_string_lossy();
+    if cfg!(windows) {
+        s.replace('\\', "/")
+    } else {
+        s.into_owned()
+    }
+}
+
+#[cfg(any(feature = "gui", feature = "tui"))]
+pub fn remember_export(
+    ed: &mut canopen_dictator_core::editor::Editor,
+    target: ExportTarget,
+    path: &Path,
+    stack: Option<Stack>,
+) {
+    *target.slot(&mut ed.od.export) = stored_export_path(ed.path.as_deref(), path);
+    if stack.is_some() {
+        ed.od.export.stack = stack;
+    }
+}
+
+#[cfg(any(feature = "gui", feature = "tui"))]
+pub fn export_target(
+    kind: ExportTarget,
+    od: &ObjectDictionary,
+    path: &Path,
+    project_name: &str,
+) -> Result<()> {
+    match kind {
+        ExportTarget::C => match od.export.stack.unwrap_or(Stack::CoStack) {
+            Stack::CoStack => export_c(od, path),
+            Stack::CanopenNode => export_canopennode(od, path, canopennode::DEFAULT_NAME),
+        },
+        ExportTarget::Od => export_od(od, path),
+        ExportTarget::Eds => export_eds(od, path),
+        ExportTarget::Markdown => export_markdown(od, path, project_name),
+        ExportTarget::Xdd => export_xdd(od, path),
+    }
+}
+
+#[cfg(any(feature = "gui", feature = "tui"))]
+pub fn export_all(
+    od: &ObjectDictionary,
+    project_path: Option<&Path>,
+    project_name: &str,
+) -> Result<(usize, Vec<String>)> {
+    let targets = export_targets(od, project_path);
+    if targets.is_empty() {
+        return Ok((0, Vec::new()));
+    }
+    let mut warnings = Vec::new();
+    for (kind, path) in &targets {
+        export_target(*kind, od, path, project_name)?;
+        if *kind == ExportTarget::C && od.export.stack == Some(Stack::CanopenNode) {
+            warnings.extend(canopen_dictator_canopennode::defaults::check(od));
+        }
+        if *kind == ExportTarget::Xdd {
+            warnings.extend(xdd::warnings(od));
+        }
+    }
+    Ok((targets.len(), warnings))
+}
 
 fn extension(path: &Path) -> String {
     path.extension()
@@ -175,6 +314,17 @@ mod tests {
         Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("assets/example")
             .join(name)
+    }
+
+    #[cfg(any(feature = "gui", feature = "tui"))]
+    #[test]
+    fn stored_path_is_relative_to_relative_project() -> Result<()> {
+        let path = std::env::current_dir()?.join("gen/OD.c");
+        assert_eq!(
+            stored_export_path(Some(Path::new("device.objdict")), &path),
+            "gen/OD.c"
+        );
+        Ok(())
     }
 
     #[test]

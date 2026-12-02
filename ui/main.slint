@@ -87,6 +87,8 @@ export global App {
     in property <[bool]> dummy-usage;
     in property <[FormField]> device-fields;
     in property <[FormField]> canfestival-fields;
+    in-out property <int> export-stack;
+    in property <[FormField]> export-targets;
     in property <string> version;
 
     // Widths the side panes of the Object dictionary tab ask for, set by
@@ -98,6 +100,7 @@ export global App {
     callback open-project();
     callback save-project();
     callback save-project-as();
+    callback export-again();
     callback export-c();
     callback export-canopennode();
     callback export-eds();
@@ -1012,6 +1015,14 @@ export component MainWindow inherits Window {
             MenuSeparator { }
 
             MenuItem {
+                title: "Export Again";
+                shortcut: @keys(Control + E);
+                activated => {
+                    App.export-again();
+                }
+            }
+
+            MenuItem {
                 title: "Fill In CANopenNode Defaults";
                 activated => {
                     App.canopennode-defaults();
@@ -1144,6 +1155,47 @@ export component MainWindow inherits Window {
 
                         FormRows {
                             fields: App.device-fields;
+                        }
+
+                        Heading {
+                            text: "Export";
+                        }
+
+                        HorizontalLayout {
+                            spacing: Ui.gap;
+                            alignment: start;
+                            Text {
+                                text: "Stack";
+                                width: 180px;
+                                vertical-alignment: center;
+                            }
+                            ComboBox {
+                                width: 280px;
+                                model: ["(not set)", "co_stack", "CANopenNode"];
+                                current-index <=> App.export-stack;
+                                selected(value) => {
+                                    App.settings-edited("stack", ["", "co_stack", "canopennode"][self.current-index]);
+                                }
+                            }
+                        }
+
+                        for target in App.export-targets : HorizontalLayout {
+                            spacing: Ui.gap;
+                            alignment: start;
+                            Text {
+                                text: target.label;
+                                width: 180px;
+                                vertical-alignment: center;
+                            }
+                            Text {
+                                text: target.value;
+                                horizontal-stretch: 1;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                        }
+                        if App.export-targets.length == 0 : Caption {
+                            text: "Export once from File > Export to remember a target";
                         }
 
                         Heading {

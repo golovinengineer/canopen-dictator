@@ -151,6 +151,24 @@ impl ExportKind {
         }
     }
 
+    pub fn target(self) -> io::ExportTarget {
+        match self {
+            ExportKind::C | ExportKind::CanopenNode => io::ExportTarget::C,
+            ExportKind::Od => io::ExportTarget::Od,
+            ExportKind::Eds => io::ExportTarget::Eds,
+            ExportKind::Xdd => io::ExportTarget::Xdd,
+            ExportKind::Markdown => io::ExportTarget::Markdown,
+        }
+    }
+
+    pub fn stack(self) -> Option<Stack> {
+        match self {
+            ExportKind::C => Some(Stack::CoStack),
+            ExportKind::CanopenNode => Some(Stack::CanopenNode),
+            _ => None,
+        }
+    }
+
     fn file_name(self, ed: &Editor) -> String {
         match self {
             ExportKind::C => "ObjDict.c".into(),
@@ -405,17 +423,46 @@ impl App {
         }
     }
 
-    /// Device fields, then CanFestival fields; also returns how many are
-    /// device fields.
-    pub fn setting_fields(&self) -> (Vec<Field>, usize) {
+    /// Device fields, export fields, then CanFestival fields; returns the
+    /// number of device fields and the end of the export fields.
+    pub fn setting_fields(&self) -> (Vec<Field>, usize, usize) {
         let device = self.ed.device_fields();
-        let n = device.len();
+        let device_count = device.len();
+        let mut stack = Field::new(
+            "stack",
+            "Stack",
+            self.ed.od.export.stack.map(Stack::short).unwrap_or(""),
+            FieldKind::Choice(vec!["", "co_stack", "canopennode"]),
+        );
+        stack.hint = "Empty uses co_stack unless a stored project stack is set";
+        let mut export = vec![stack];
+        for (kind, path) in [
+            (io::ExportTarget::C, &self.ed.od.export.c),
+            (io::ExportTarget::Od, &self.ed.od.export.od),
+            (io::ExportTarget::Eds, &self.ed.od.export.eds),
+            (io::ExportTarget::Markdown, &self.ed.od.export.md),
+            (io::ExportTarget::Xdd, &self.ed.od.export.xdd),
+        ] {
+            if path.is_empty() {
+                continue;
+            }
+            let mut field = Field::new("export_target", kind.label(), path, FieldKind::Text);
+            field.locked = Some("Set by exporting once; x, then a, exports again");
+            export.push(field);
+        }
+        let export_end = device_count + export.len();
         let fields = device
             .into_iter()
-            .chain(self.ed.canfestival_fields())
             .map(Self::setting_field)
+            .chain(export)
+            .chain(
+                self.ed
+                    .canfestival_fields()
+                    .into_iter()
+                    .map(Self::setting_field),
+            )
             .collect();
-        (fields, n)
+        (fields, device_count, export_end)
     }
 
     /// The form under the cursor and the cursor in it, for the focused pane.
@@ -747,8 +794,29 @@ impl App {
         };
         match kind.run(&self.ed, &path) {
             Ok(()) => {
+                io::remember_export(&mut self.ed, kind.target(), &path, kind.stack());
                 self.info(io::with_warnings(
                     format!("Exported {} to {}", kind.label(), path.display()),
+                    &warnings,
+                ));
+                if !warnings.is_empty() {
+                    self.mode = Mode::Message {
+                        title: format!("Export warnings ({})", warnings.len()),
+                        lines: warnings,
+                    };
+                }
+            }
+            Err(e) => self.error(e),
+        }
+    }
+
+    fn export_again(&mut self) {
+        self.mode = Mode::Normal;
+        match io::export_all(&self.ed.od, self.ed.path.as_deref(), self.ed.file_label()) {
+            Ok((0, _)) => self.info("No export targets yet; export once from the Export menu"),
+            Ok((count, warnings)) => {
+                self.info(io::with_warnings(
+                    format!("Exported {count} targets"),
                     &warnings,
                 ));
                 if !warnings.is_empty() {
@@ -1178,13 +1246,21 @@ impl App {
     }
 
     fn export_key(&mut self, mut cursor: usize, key: KeyEvent) -> Mode {
-        let n = ExportKind::ALL.len();
+        let n = ExportKind::ALL.len() + 1;
         match key.code {
             KeyCode::Esc | KeyCode::Char('q') => return Mode::Normal,
             KeyCode::Up | KeyCode::Char('k') => cursor = cursor.saturating_sub(1),
             KeyCode::Down | KeyCode::Char('j') => cursor = (cursor + 1).min(n - 1),
             KeyCode::Enter => {
-                self.start_export(ExportKind::ALL[cursor]);
+                if cursor == ExportKind::ALL.len() {
+                    self.export_again();
+                } else {
+                    self.start_export(ExportKind::ALL[cursor]);
+                }
+                return std::mem::replace(&mut self.mode, Mode::Normal);
+            }
+            KeyCode::Char('a') => {
+                self.export_again();
                 return std::mem::replace(&mut self.mode, Mode::Normal);
             }
             KeyCode::Char(c) => {

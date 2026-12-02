@@ -48,7 +48,10 @@ Documented at the top of `crates/canopen-dictator-core/src/project.rs`; `assets/
 is a full example. A VAR keeps its value fields on the object table; ARRAY and
 RECORD have a `sub = [ {...}, ]` array with sub 0 written explicitly, and
 per-subindex descriptions in `[object.0xNNNN.doc]`. Defaults and limits are
-strings so `0x22000508` and `$NODEID+0x180` survive as typed.
+strings so `0x22000508` and `$NODEID+0x180` survive as typed. The optional
+`[export]` table stores export setup; older Dictator builds ignore and drop it on
+save, which is acceptable because it is setup rather than dictionary data.
+A new `stack` value needs a FORMAT_VERSION bump, since older builds refuse unknown stacks.
 
 `format` versions the file. Raise `FORMAT_VERSION` when an older build would
 misread a new key or meaning, or lose data that matters when it saves (older

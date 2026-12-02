@@ -6,7 +6,7 @@
 #   dictator_add_object_dictionary(<target>
 #       PROJECT  <file>          # .objdict (or .objdict.toml), .xdd, .eds or .od
 #       [FORMAT  toml|xdd|od|eds] # PROJECT's format, if not its extension's
-#       STACK    co_stack|canopennode
+#       [STACK   co_stack|canopennode] # default: the project's [export] stack
 #       [NAME    <name>]         # <name>.c / <name>.h; ObjDict, or OD for
 #                                # canopennode
 #       [PREFIX  <prefix>]       # C name prefix: co_stack's <prefix>_Data
@@ -28,19 +28,32 @@ function(dictator_add_object_dictionary target)
   if(arg_UNPARSED_ARGUMENTS)
     message(FATAL_ERROR "dictator_add_object_dictionary: unknown arguments ${arg_UNPARSED_ARGUMENTS}")
   endif()
-  foreach(required PROJECT STACK)
-    if(NOT arg_${required})
-      message(FATAL_ERROR "dictator_add_object_dictionary: ${required} is required")
+  if(NOT arg_PROJECT)
+    message(FATAL_ERROR "dictator_add_object_dictionary: PROJECT is required")
+  endif()
+  get_filename_component(project "${arg_PROJECT}" ABSOLUTE)
+  set(stack "${arg_STACK}")
+  get_filename_component(project_ext "${project}" LAST_EXT)
+  string(TOLOWER "${project_ext}" project_ext)
+  if(NOT stack AND EXISTS "${project}"
+     AND (arg_FORMAT STREQUAL "toml" OR (NOT DEFINED arg_FORMAT AND NOT project_ext MATCHES "^\\.(xdd|xdc|xpd|eds|od)$")))
+    file(READ "${project}" project_text)
+    if(project_text MATCHES "\n\\[export\\]\r?\nstack = \"([a-z_]+)\"")
+      set(stack "${CMAKE_MATCH_1}")
     endif()
-  endforeach()
-  if(arg_STACK STREQUAL "co_stack")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${project}")
+  endif()
+  if(NOT stack)
+    message(FATAL_ERROR "dictator_add_object_dictionary: STACK is required unless the project names a stack in [export]")
+  endif()
+  if(stack STREQUAL "co_stack")
     set(name ObjDict)
-  elseif(arg_STACK STREQUAL "canopennode")
+  elseif(stack STREQUAL "canopennode")
     set(name OD)
-  elseif(arg_STACK STREQUAL "canfestival")
+  elseif(stack STREQUAL "canfestival")
     message(FATAL_ERROR "dictator_add_object_dictionary: STACK canfestival (current upstream CanFestival) isn't supported yet (#51); for the co_stack fork, which STACK canfestival generated before Dictator 0.5, use STACK co_stack")
   else()
-    message(FATAL_ERROR "dictator_add_object_dictionary: unknown STACK ${arg_STACK} (supported: co_stack, canopennode)")
+    message(FATAL_ERROR "dictator_add_object_dictionary: unknown STACK ${stack} (supported: co_stack, canopennode)")
   endif()
   if(DEFINED arg_NAME)
     set(name "${arg_NAME}")
@@ -49,7 +62,6 @@ function(dictator_add_object_dictionary target)
     message(FATAL_ERROR "dictator not found: put it on PATH or set DICTATOR_EXECUTABLE")
   endif()
 
-  get_filename_component(project "${arg_PROJECT}" ABSOLUTE)
   set(dir "${CMAKE_CURRENT_BINARY_DIR}/${target}")
   set(format)
   if(DEFINED arg_FORMAT)
@@ -62,7 +74,7 @@ function(dictator_add_object_dictionary target)
   add_custom_command(
     OUTPUT "${dir}/${name}.c" "${dir}/${name}.h"
     COMMAND "${DICTATOR_EXECUTABLE}" export "${project}" ${format}
-            --c "${dir}/${name}.c" --stack ${arg_STACK} ${prefix} --strict
+            --c "${dir}/${name}.c" --stack ${stack} ${prefix} --strict
     DEPENDS "${project}" "${DICTATOR_EXECUTABLE}"
     COMMENT "Generating ${name}.c from ${arg_PROJECT}"
     VERBATIM)

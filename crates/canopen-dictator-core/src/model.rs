@@ -398,6 +398,41 @@ impl NodeType {
     }
 }
 
+/// C generator stack used for an export.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Stack {
+    CoStack,
+    CanopenNode,
+}
+
+impl Stack {
+    pub fn short(self) -> &'static str {
+        match self {
+            Stack::CoStack => "co_stack",
+            Stack::CanopenNode => "canopennode",
+        }
+    }
+
+    pub fn from_short(s: &str) -> Option<Self> {
+        match s {
+            "co_stack" => Some(Stack::CoStack),
+            "canopennode" => Some(Stack::CanopenNode),
+            _ => None,
+        }
+    }
+}
+
+/// The export setup kept in the project; `c` is generated for `stack` (co_stack C when unset).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExportSetup {
+    pub stack: Option<Stack>,
+    pub c: String,
+    pub od: String,
+    pub eds: String,
+    pub md: String,
+    pub xdd: String,
+}
+
 /// Settings only the CanFestival C generator needs.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CfSettings {
@@ -423,6 +458,7 @@ impl Default for CfSettings {
 pub struct ObjectDictionary {
     pub device: DeviceInfo,
     pub canfestival: CfSettings,
+    pub export: ExportSetup,
     pub objects: BTreeMap<u16, Object>,
 }
 
