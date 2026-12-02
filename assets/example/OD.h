@@ -34,10 +34,10 @@
     Counters of OD objects
 *******************************************************************************/
 #define OD_CNT_NMT 1
-#define OD_CNT_EM 2
+#define OD_CNT_EM 1
 #define OD_CNT_SYNC 1
 #define OD_CNT_SYNC_PROD 1
-#define OD_CNT_STORAGE 2
+#define OD_CNT_STORAGE 1
 #define OD_CNT_TIME 1
 #define OD_CNT_EM_PROD 1
 #define OD_CNT_HB_CONS 1

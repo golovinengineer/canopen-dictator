@@ -564,7 +564,6 @@
           <q1:parameter uniqueID="UID_OBJ_1003">
             <label lang="en">Pre-defined error field</label>
             <q1:dataTypeIDRef uniqueIDRef="UID_ARR_1003" />
-            <q1:property name="CO_countLabel" value="EM" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_SUB_100300" access="readWrite">
             <label lang="en">Highest sub-index supported</label>
@@ -674,7 +673,6 @@
           <q1:parameter uniqueID="UID_OBJ_1011">
             <label lang="en">Restore default parameters</label>
             <q1:dataTypeIDRef uniqueIDRef="UID_REC_1011" />
-            <q1:property name="CO_countLabel" value="STORAGE" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_SUB_101100">
             <label lang="en">Highest sub-index supported</label>

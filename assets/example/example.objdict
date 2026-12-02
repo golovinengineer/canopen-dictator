@@ -50,7 +50,6 @@ default = "0x00"
 [object.0x1003]
 name = "Pre-defined error field"
 kind = "array"
-count_label = "EM"
 sub = [
   { sub = 0x00, name = "Highest sub-index supported", type = "u8", access = "rw", default = "0x08" },
   { sub = 0x01, name = "Standard error field", type = "u32", access = "ro", default = "0x00000000" },
@@ -124,7 +123,6 @@ sub = [
 [object.0x1011]
 name = "Restore default parameters"
 kind = "record"
-count_label = "STORAGE"
 sub = [
   { sub = 0x00, name = "Highest sub-index supported", type = "u8", access = "ro", default = "0x03" },
   { sub = 0x01, name = "Restore all default parameters", type = "u32", access = "rw", default = "0x00000001" },
