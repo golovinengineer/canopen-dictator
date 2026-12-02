@@ -121,7 +121,7 @@ Communication Specific Parameters
 ### 0x1003 - Pre-defined error field
 | Object Type | Count Label    | Storage Group  |
 | ----------- | -------------- | -------------- |
-| ARRAY       | EM             | RAM            |
+| ARRAY       |                | RAM            |
 
 | Sub  | Name                  | Data Type  | SDO | PDO | SRDO | Default Value |
 | ---- | --------------------- | ---------- | --- | --- | ---- | ------------- |
@@ -204,7 +204,7 @@ Communication Specific Parameters
 ### 0x1011 - Restore default parameters
 | Object Type | Count Label    | Storage Group  |
 | ----------- | -------------- | -------------- |
-| RECORD      | STORAGE        | RAM            |
+| RECORD      |                | RAM            |
 
 | Sub  | Name                  | Data Type  | SDO | PDO | SRDO | Default Value |
 | ---- | --------------------- | ---------- | --- | --- | ---- | ------------- |
