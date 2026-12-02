@@ -36,8 +36,9 @@ Usage:
                  [--xdd FILE.xdd] [--md FILE.md] [--prefix NAME] [--strict]
       Generate C for a CANopen stack (+ .h next to it), a CanFestival .od
       project, EDS, a CANopenEditor XDD (disabled objects kept, marked) and
-      Markdown docs. --stack is the stack --c generates for: co_stack (the
-      default; the CanFestival fork) or canopennode (CANopenNode v4, as
+      Markdown docs. With no output option, use the project's stored export
+      targets, relative to the project. --stack is the stack --c generates for: the
+      project's [export] stack, else co_stack (the CanFestival fork), or canopennode (CANopenNode v4), as
       --canopennode). --format is the project's format:
       toml (.objdict), xdd (.xdd/.xdc/.xpd), od or eds; by default it comes
       from the file extension, anything else being toml. --prefix names the
@@ -115,9 +116,21 @@ fn export(args: &[String], check: bool) -> Result<()> {
         }
     }
     let input = input.ok_or_else(|| anyhow!("{command} needs a project file"))?;
-    if outputs.is_empty() && !check {
-        bail!("export needs at least one of --c, --canopennode, --od, --eds, --xdd, --md");
+    // Values that won't export fail here, once, rather than as a warning
+    // from the open followed by the same text as the error.
+    let (mut od, mut warnings) = io::open(&input, format.as_deref())?;
+    if outputs.is_empty() {
+        outputs = io::export_targets(&od, Some(&input))
+            .into_iter()
+            .map(|(kind, path)| (kind.option().into(), path))
+            .collect();
+        if outputs.is_empty() && !check {
+            bail!(
+                "export needs at least one of --c, --canopennode, --od, --eds, --xdd, --md; or set export targets in the project (GUI/TUI export)"
+            );
+        }
     }
+    let stack = stack.or_else(|| od.export.stack.map(|s| s.short().into()));
     // What --c generates; co_stack, as before --stack, when not given.
     match stack.as_deref().unwrap_or("co_stack") {
         "co_stack" => {}
@@ -134,9 +147,6 @@ fn export(args: &[String], check: bool) -> Result<()> {
         ),
         other => bail!("unknown stack {other} (supported: co_stack, canopennode)"),
     }
-    // Values that won't export fail here, once, rather than as a warning
-    // from the open followed by the same text as the error.
-    let (mut od, mut warnings) = io::open(&input, format.as_deref())?;
     if let Some(prefix) = &prefix {
         od.canfestival.node_name = prefix.clone();
     }

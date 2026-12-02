@@ -411,21 +411,23 @@ fn draw_hint(f: &mut Frame, field: &Field, area: Rect) {
 // --------------------------------------------------------------- settings
 
 fn draw_settings(f: &mut Frame, app: &App, area: Rect) {
-    let (fields, device_count) = app.setting_fields();
+    let (fields, device_count, export_end) = app.setting_fields();
     let width = area.width.min(96);
     let area = Rect {
         x: area.x + (area.width - width) / 2,
         width,
         ..area
     };
-    let [device, canfestival, hint] = Layout::vertical([
+    let [device, export, canfestival, hint] = Layout::vertical([
         Constraint::Length(device_count as u16 + 2),
-        Constraint::Length((fields.len() - device_count) as u16 + 2),
+        Constraint::Length((export_end - device_count) as u16 + 2),
+        Constraint::Length((fields.len() - export_end) as u16 + 2),
         Constraint::Fill(1),
     ])
     .areas(area);
     let cursor = app.setting_field.min(fields.len() - 1);
     let in_device = cursor < device_count;
+    let in_export = (device_count..export_end).contains(&cursor);
 
     let block = pane("Device", in_device);
     let inner = block.inner(device);
@@ -439,15 +441,27 @@ fn draw_settings(f: &mut Frame, app: &App, area: Rect) {
         Target::Setting,
     );
 
-    let block = pane("CanFestival generator", !in_device);
-    let inner = block.inner(canfestival);
-    f.render_widget(block, canfestival);
-    let cf_cursor = (!in_device).then(|| cursor - device_count);
+    let block = pane("Export", in_export);
+    let inner = block.inner(export);
+    f.render_widget(block, export);
     draw_fields(
         f,
         app,
         inner,
-        &fields[device_count..],
+        &fields[device_count..export_end],
+        in_export.then_some(cursor - device_count),
+        Target::Setting,
+    );
+
+    let block = pane("CanFestival generator", !in_device && !in_export);
+    let inner = block.inner(canfestival);
+    f.render_widget(block, canfestival);
+    let cf_cursor = (!in_device && !in_export).then(|| cursor - export_end);
+    draw_fields(
+        f,
+        app,
+        inner,
+        &fields[export_end..],
         cf_cursor,
         Target::Setting,
     );
@@ -633,7 +647,7 @@ fn draw_popup(f: &mut Frame, app: &App) {
             let inner = popup(f, title, width, options.len() as u16 + 2);
             let items: Vec<ListItem> = options
                 .iter()
-                .map(|o| ListItem::new(format!(" {o}")))
+                .map(|o| ListItem::new(if o.is_empty() { " (not set)" } else { o }))
                 .collect();
             let mut state = ratatui::widgets::ListState::default().with_selected(Some(*cursor));
             f.render_stateful_widget(
@@ -686,8 +700,8 @@ fn draw_popup(f: &mut Frame, app: &App) {
             f.render_widget(Paragraph::new(text), inner);
         }
         Mode::Export(cursor) => {
-            let inner = popup(f, "Export", 40, ExportKind::ALL.len() as u16 + 2);
-            let items: Vec<ListItem> = ExportKind::ALL
+            let inner = popup(f, "Export", 48, ExportKind::ALL.len() as u16 + 3);
+            let mut items: Vec<ListItem> = ExportKind::ALL
                 .iter()
                 .map(|k| {
                     ListItem::new(Line::from(vec![
@@ -696,6 +710,10 @@ fn draw_popup(f: &mut Frame, app: &App) {
                     ]))
                 })
                 .collect();
+            items.push(ListItem::new(Line::from(vec![
+                Span::styled(" a ", Style::new().fg(ACCENT).bold()),
+                Span::raw("again: all stored targets"),
+            ])));
             let mut state = ratatui::widgets::ListState::default().with_selected(Some(*cursor));
             f.render_stateful_widget(
                 List::new(items).highlight_style(Style::new().add_modifier(Modifier::REVERSED)),
@@ -740,7 +758,7 @@ fn draw_popup(f: &mut Frame, app: &App) {
                 key_line("^O ^N", "open or import .xdd/.eds/.od; new project"),
                 key_line(
                     "x",
-                    "export C (CanFestival, CANopenNode), .od, EDS, XDD, docs",
+                    "export C (CanFestival, CANopenNode), .od, EDS, XDD, docs; a: again",
                 ),
                 key_line("q ^C", "quit"),
                 Line::raw(""),

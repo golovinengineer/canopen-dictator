@@ -55,6 +55,27 @@ dictator_add_object_dictionary(od_b
   PREFIX   NodeB
   LINK     canfestival)
 
+# Insert an export table before the first object, then rely on its stack.
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/../../assets/example/example.objdict" project_stack_text)
+string(REPLACE "[object.0x200D]\nname = \"Demo unicode string\""
+  "[object.0x200D]\nname = \"Demo unicode string\"\ndisabled = true" project_stack_text "${project_stack_text}")
+string(FIND "${project_stack_text}" "\n[object." project_stack_object)
+string(SUBSTRING "${project_stack_text}" 0 ${project_stack_object} project_stack_head)
+math(EXPR project_stack_tail_start "${project_stack_object} + 1")
+string(SUBSTRING "${project_stack_text}" ${project_stack_tail_start} -1 project_stack_tail)
+file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/stack")
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/project-stack.objdict.toml.in"
+  "${project_stack_head}\n[export]\nstack = \"co_stack\"\n\n${project_stack_tail}")
+configure_file(
+  "${CMAKE_CURRENT_BINARY_DIR}/project-stack.objdict.toml.in"
+  "${CMAKE_CURRENT_BINARY_DIR}/stack/project-stack.objdict.toml"
+  COPYONLY)
+dictator_add_object_dictionary(od_project_stack
+  PROJECT "${CMAKE_CURRENT_BINARY_DIR}/stack/project-stack.objdict.toml"
+  NAME ProjStack
+  PREFIX ProjStack
+  LINK canfestival)
+
 # Both nodes in one module, so a symbol both define fails the link; a module,
 # so the stack's functions, which aren't built, may stay undefined. Only
 # compiled on Windows, where clang-cl turns co_stack's weak declarations into
@@ -64,7 +85,7 @@ if(WIN32)
 else()
   add_library(firmware MODULE firmware.c)
 endif()
-target_link_libraries(firmware PRIVATE od od_b)
+target_link_libraries(firmware PRIVATE od od_b od_project_stack)
 if(APPLE)
   target_link_options(firmware PRIVATE LINKER:-undefined,dynamic_lookup)
 endif()

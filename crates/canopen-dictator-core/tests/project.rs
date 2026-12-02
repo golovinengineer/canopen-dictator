@@ -15,6 +15,41 @@ fn toml_round_trip_is_lossless_and_stable() {
 }
 
 #[test]
+fn export_setup_round_trips() {
+    let mut od = common::sample_project();
+    od.export = ExportSetup {
+        stack: Some(Stack::CanopenNode),
+        c: "generated/OD.c".into(),
+        od: "generated/device.od".into(),
+        eds: "generated/device.eds".into(),
+        md: "docs/device.md".into(),
+        xdd: "generated/device.xdd".into(),
+    };
+    let text = project::to_toml(&od);
+    assert!(text.contains(
+        "[export]\nstack = \"canopennode\"\nc = \"generated/OD.c\"\nod = \"generated/device.od\"\neds = \"generated/device.eds\"\nmd = \"docs/device.md\"\nxdd = \"generated/device.xdd\"\n"
+    ));
+    assert_eq!(project::from_toml(&text).unwrap().export, od.export);
+}
+
+#[test]
+fn empty_export_setup_is_omitted() {
+    let text = project::to_toml(&common::sample_project());
+    assert!(!text.contains("\n[export]\n"));
+}
+
+#[test]
+fn bad_export_stack_is_refused() {
+    let err = project::from_toml("format = 1\n[export]\nstack = \"other\"\n")
+        .unwrap_err()
+        .to_string();
+    assert_eq!(
+        err,
+        "unknown stack other (supported: co_stack, canopennode)"
+    );
+}
+
+#[test]
 fn toml_escaping_survives_awkward_text() {
     let mut od = ObjectDictionary::new_default();
     let o = od.objects.get_mut(&0x1018).unwrap();

@@ -143,6 +143,19 @@ fn edits_minimum_string_length() {
 }
 
 #[test]
+fn edits_export_stack() {
+    let mut ed = fresh();
+    assert_eq!(ed.od.export.stack, None);
+    ed.edit_setting("stack", "co_stack").unwrap();
+    assert_eq!(ed.od.export.stack, Some(Stack::CoStack));
+    ed.edit_setting("stack", "canopennode").unwrap();
+    assert_eq!(ed.od.export.stack, Some(Stack::CanopenNode));
+    ed.edit_setting("stack", "").unwrap();
+    assert_eq!(ed.od.export.stack, None);
+    assert!(ed.edit_setting("stack", "canfestival").is_err());
+}
+
+#[test]
 fn edits_lss_settings() {
     let mut ed = fresh();
     ed.edit_setting("lss_slave", "true").unwrap();

@@ -10,6 +10,11 @@
 //! ```toml
 //! format = 1
 //!
+//! [export]                   # optional (after [canfestival]); paths are relative to the project file
+//! stack = "canopennode"
+//! c = "generated/OD.c"
+//! eds = "generated/device.eds"
+//!
 //! [object.0x1000]            # VAR: value fields sit on the object itself
 //! name = "Device type"
 //! kind = "var"
@@ -165,6 +170,31 @@ pub fn to_toml(od: &ObjectDictionary) -> String {
     let _ = writeln!(o, "node_id = {}", c.node_id);
     let _ = writeln!(o, "node_type = {}", quote(c.node_type.short()));
     let _ = writeln!(o, "default_string_size = {}", c.default_string_size);
+
+    let e = &od.export;
+    if e.stack.is_some()
+        || !e.c.is_empty()
+        || !e.od.is_empty()
+        || !e.eds.is_empty()
+        || !e.md.is_empty()
+        || !e.xdd.is_empty()
+    {
+        let _ = writeln!(o, "\n[export]");
+        if let Some(stack) = e.stack {
+            let _ = writeln!(o, "stack = {}", quote(stack.short()));
+        }
+        for (key, path) in [
+            ("c", &e.c),
+            ("od", &e.od),
+            ("eds", &e.eds),
+            ("md", &e.md),
+            ("xdd", &e.xdd),
+        ] {
+            if !path.is_empty() {
+                let _ = writeln!(o, "{key} = {}", quote(path));
+            }
+        }
+    }
 
     for (index, obj) in &od.objects {
         let _ = writeln!(o, "\n[object.0x{index:04X}]");
@@ -344,6 +374,27 @@ pub fn from_toml(text: &str) -> Result<ObjectDictionary> {
             _ => NodeType::Slave,
         },
         default_string_size: get_int(c, "default_string_size").unwrap_or(10) as u32,
+    };
+
+    let e = root
+        .get("export")
+        .and_then(Value::as_table)
+        .unwrap_or(&empty);
+    let stack = e
+        .get("stack")
+        .and_then(Value::as_str)
+        .map(|s| {
+            Stack::from_short(s)
+                .ok_or_else(|| anyhow!("unknown stack {s} (supported: co_stack, canopennode)"))
+        })
+        .transpose()?;
+    od.export = ExportSetup {
+        stack,
+        c: get_str(e, "c"),
+        od: get_str(e, "od"),
+        eds: get_str(e, "eds"),
+        md: get_str(e, "md"),
+        xdd: get_str(e, "xdd"),
     };
 
     let objects = root

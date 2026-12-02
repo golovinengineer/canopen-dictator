@@ -34,6 +34,12 @@ struct Gui {
     settings: RefCell<Settings>,
 }
 
+struct ExportDialog<'a> {
+    what: &'a str,
+    default_name: &'a str,
+    ext: &'a str,
+}
+
 fn names<T>(
     items: impl IntoIterator<Item = T>,
     f: impl Fn(T) -> &'static str,
@@ -274,6 +280,29 @@ impl Gui {
         )));
         app.set_device_fields(form(ed.device_fields()));
         app.set_canfestival_fields(form(ed.canfestival_fields()));
+        app.set_export_stack(
+            ed.od
+                .export
+                .stack
+                .map_or(0, |stack| if stack == Stack::CoStack { 1 } else { 2 }),
+        );
+        let targets = [
+            (io::ExportTarget::C, &ed.od.export.c),
+            (io::ExportTarget::Od, &ed.od.export.od),
+            (io::ExportTarget::Eds, &ed.od.export.eds),
+            (io::ExportTarget::Markdown, &ed.od.export.md),
+            (io::ExportTarget::Xdd, &ed.od.export.xdd),
+        ]
+        .into_iter()
+        .filter(|(_, path)| !path.is_empty())
+        .map(|(target, path)| FormField {
+            key: "".into(),
+            label: target.label().into(),
+            value: path.as_str().into(),
+            hint: "".into(),
+        })
+        .collect::<Vec<_>>();
+        app.set_export_targets(ModelRc::new(VecModel::from(targets)));
     }
 
     fn refresh_all(&self) {
@@ -535,28 +564,45 @@ impl Gui {
     }
 
     /// Ask for a target and run an exporter; `warnings` go into the status.
-    // TODO: remember export targets in the project so re-export is one click.
     fn export(
         &self,
-        what: &str,
-        default_name: &str,
-        ext: &str,
+        kind: io::ExportTarget,
+        stack: Option<Stack>,
+        dialog: ExportDialog<'_>,
         warnings: &[String],
         run: impl FnOnce(&ObjectDictionary, &Path) -> Result<()>,
     ) -> Result<()> {
         let Some(path) = self
             .dialog()
-            .add_filter(what, &[ext])
-            .set_file_name(default_name)
+            .add_filter(dialog.what, &[dialog.ext])
+            .set_file_name(dialog.default_name)
             .save_file()
         else {
             return Ok(());
         };
         run(&self.editor.borrow().od, &path)?;
+        io::remember_export(&mut self.editor.borrow_mut(), kind, &path, stack);
+        self.refresh_dirty();
+        self.refresh_settings();
         self.status(io::with_warnings(
-            format!("Exported {what} to {}", path.display()),
+            format!("Exported {} to {}", dialog.what, path.display()),
             warnings,
         ));
+        Ok(())
+    }
+
+    fn export_again(&self) -> Result<()> {
+        let ed = self.editor.borrow();
+        let (count, warnings) = io::export_all(&ed.od, ed.path.as_deref(), ed.file_label())?;
+        drop(ed);
+        if count == 0 {
+            self.status("No export targets yet; export once from the Export menu");
+        } else {
+            self.status(io::with_warnings(
+                format!("Exported {count} targets"),
+                &warnings,
+            ));
+        }
         Ok(())
     }
 
@@ -811,42 +857,83 @@ pub fn run(initial: Option<PathBuf>) -> Result<()> {
     on!(on_open_project, |g| g.open_project());
     on!(on_save_project, |g| g.save_project());
     on!(on_save_project_as, |g| g.save_project_as());
+    on!(on_export_again, |g| g.export_again());
     on!(on_export_c, |g| g.export(
-        "CanFestival C code",
-        "ObjDict.c",
-        "c",
+        io::ExportTarget::C,
+        Some(Stack::CoStack),
+        ExportDialog {
+            what: "CanFestival C code",
+            default_name: "ObjDict.c",
+            ext: "c",
+        },
         &[],
         io::export_c
     ));
     on!(on_export_canopennode, |g| {
         let warnings = defaults::check(&g.editor.borrow().od);
-        g.export("CANopenNode C code", "OD.c", "c", &warnings, |od, path| {
-            io::export_canopennode(od, path, DEFAULT_NAME)
-        })
+        g.export(
+            io::ExportTarget::C,
+            Some(Stack::CanopenNode),
+            ExportDialog {
+                what: "CANopenNode C code",
+                default_name: "OD.c",
+                ext: "c",
+            },
+            &warnings,
+            |od, path| io::export_canopennode(od, path, DEFAULT_NAME),
+        )
     });
     on!(on_export_od, |g| g.export(
-        "CanFestival project",
-        "ObjDict.od",
-        "od",
+        io::ExportTarget::Od,
+        None,
+        ExportDialog {
+            what: "CanFestival project",
+            default_name: "ObjDict.od",
+            ext: "od",
+        },
         &[],
         io::export_od
     ));
     on!(on_export_eds, |g| {
         let name = format!("{}.eds", g.editor.borrow().project_stem());
-        g.export("EDS", &name, "eds", &[], io::export_eds)
+        g.export(
+            io::ExportTarget::Eds,
+            None,
+            ExportDialog {
+                what: "EDS",
+                default_name: &name,
+                ext: "eds",
+            },
+            &[],
+            io::export_eds,
+        )
     });
     on!(on_export_xdd, |g| {
         let name = format!("{}.xdd", g.editor.borrow().project_stem());
         let warnings = xdd::warnings(&g.editor.borrow().od);
-        g.export("CANopenEditor XDD", &name, "xdd", &warnings, io::export_xdd)
+        g.export(
+            io::ExportTarget::Xdd,
+            None,
+            ExportDialog {
+                what: "CANopenEditor XDD",
+                default_name: &name,
+                ext: "xdd",
+            },
+            &warnings,
+            io::export_xdd,
+        )
     });
     on!(on_export_docs, |g| {
         let stem = g.editor.borrow().project_stem();
         let project = g.app().get_file_label().to_string();
         g.export(
-            "documentation",
-            &format!("{stem}.md"),
-            "md",
+            io::ExportTarget::Markdown,
+            None,
+            ExportDialog {
+                what: "documentation",
+                default_name: &format!("{stem}.md"),
+                ext: "md",
+            },
             &[],
             |od, path| io::export_markdown(od, path, &project),
         )
