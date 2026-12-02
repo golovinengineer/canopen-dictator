@@ -12,7 +12,6 @@ use canopen_dictator_core::model::ObjectDictionary;
 use canopen_dictator_core::{eds, export, project};
 
 /// File extensions (lowercase) that are imported rather than opened.
-#[cfg(any(feature = "gui", feature = "tui"))]
 pub const IMPORT_EXTENSIONS: [&str; 5] = ["xdd", "xdc", "xpd", "eds", "od"];
 
 fn extension(path: &Path) -> String {
@@ -23,7 +22,6 @@ fn extension(path: &Path) -> String {
 }
 
 /// XDD, EDS or CanFestival `.od`: becomes a new, unsaved project.
-#[cfg(any(feature = "gui", feature = "tui"))]
 pub fn is_import(path: &Path) -> bool {
     IMPORT_EXTENSIONS.contains(&extension(path).as_str())
 }
@@ -123,7 +121,7 @@ pub fn export_markdown(od: &ObjectDictionary, path: &Path, project_file: &str) -
 /// The status line after opening or importing `count` objects from `path`.
 #[cfg(any(feature = "gui", feature = "tui"))]
 pub fn open_message(path: &Path, count: usize, warnings: &[String]) -> String {
-    let mut msg = if is_import(path) {
+    let msg = if is_import(path) {
         format!(
             "Imported {count} objects from {}; save to create a project file",
             path.display()
@@ -131,10 +129,27 @@ pub fn open_message(path: &Path, count: usize, warnings: &[String]) -> String {
     } else {
         format!("Opened {} ({count} objects)", path.display())
     };
-    if !warnings.is_empty() {
-        msg += &format!(" ({} warnings: {})", warnings.len(), warnings.join("; "));
+    with_warnings(msg, warnings)
+}
+
+/// A status line followed by the warnings, if any.
+#[cfg(any(feature = "gui", feature = "tui"))]
+pub fn with_warnings(msg: String, warnings: &[String]) -> String {
+    match warnings.len() {
+        0 => msg,
+        1 => format!("{msg} (1 warning: {})", warnings[0]),
+        n => format!("{msg} ({n} warnings: {})", warnings.join("; ")),
     }
-    msg
+}
+
+/// The status line after filling in the CANopenNode defaults.
+#[cfg(any(feature = "gui", feature = "tui"))]
+pub fn defaults_message(changes: &[String]) -> String {
+    match changes.len() {
+        0 => "CANopenNode defaults: nothing to fill in".into(),
+        1 => "Filled in CANopenNode count labels and storage groups on 1 object".into(),
+        n => format!("Filled in CANopenNode count labels and storage groups on {n} objects"),
+    }
 }
 
 #[cfg(test)]

@@ -733,6 +733,7 @@ fn draw_popup(f: &mut Frame, app: &App) {
                 key_line("a", "add an object (list, object) or a subindex"),
                 key_line("d del", "delete the object or subindex"),
                 key_line("s F2", "device and generator settings"),
+                key_line("N", "fill in CANopenNode count labels and storage groups"),
                 Line::raw(""),
                 Line::styled(" Files", Style::new().bold()),
                 key_line("^S", "save (asks for a file the first time)"),

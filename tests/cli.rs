@@ -172,3 +172,83 @@ fn export_canopennode_writes_c_and_h_named_by_prefix() {
     );
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn canopennode_defaults_make_a_strict_canopennode_export_pass() {
+    let dir = std::env::temp_dir().join(format!("dictator-cli-defaults-{}", std::process::id()));
+    let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/example/example.od");
+    let project = dir.join("example.objdict");
+    let c = dir.join("OD.c");
+    let run = |args: &[&std::ffi::OsStr]| {
+        let out = Command::new(env!("CARGO_BIN_EXE_dictator"))
+            .args(args)
+            .output()
+            .unwrap();
+        let text = |b: &[u8]| String::from_utf8_lossy(b).into_owned();
+        (out.status.success(), text(&out.stdout), text(&out.stderr))
+    };
+    let export = || {
+        run(&[
+            "export".as_ref(),
+            project.as_ref(),
+            "--canopennode".as_ref(),
+            c.as_ref(),
+            "--strict".as_ref(),
+        ])
+    };
+    let defaults = |path: &Path| run(&["canopennode-defaults".as_ref(), path.as_ref()]);
+
+    assert!(run(&["import".as_ref(), example.as_ref(), project.as_ref()]).0);
+    let (ok, _, stderr) = export();
+    assert!(!ok);
+    assert!(
+        stderr.contains(
+            "warning: 0x1000 Device Type: no count label; CANopenNode expects NMT (fill in the \
+             CANopenNode defaults: canopennode-defaults)"
+        ),
+        "{stderr}"
+    );
+    assert!(!c.exists(), "--strict wrote {}", c.display());
+
+    let (ok, stdout, _) = defaults(&project);
+    assert!(ok);
+    assert!(
+        stdout
+            .starts_with("set count label NMT, storage group PERSIST_COMM on 0x1000 Device Type\n"),
+        "{stdout}"
+    );
+    assert!(
+        stdout.ends_with(&format!("wrote {}\n", project.display())),
+        "{stdout}"
+    );
+    let (ok, stdout, _) = defaults(&project);
+    assert!(ok);
+    assert_eq!(
+        stdout,
+        format!("{}: nothing to fill in\n", project.display())
+    );
+
+    let (ok, _, stderr) = export();
+    assert!(ok, "{stderr}");
+    assert!(!stderr.contains("warning"), "{stderr}");
+
+    let mut od = canopen_dictator_core::project::load(&project).unwrap();
+    od.objects.remove(&0x1017);
+    canopen_dictator_core::project::save(&od, &project).unwrap();
+    std::fs::remove_file(&c).unwrap();
+    let (ok, _, stderr) = export();
+    assert!(!ok);
+    assert!(
+        stderr.contains(
+            "warning: no enabled object has count label HB_PROD; CANopenNode's CANopen.c \
+             needs one (0x1017)"
+        ),
+        "{stderr}"
+    );
+    assert!(!c.exists(), "--strict wrote {}", c.display());
+
+    let (ok, _, stderr) = defaults(&example);
+    assert!(!ok);
+    assert!(stderr.contains("is not a project"), "{stderr}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}

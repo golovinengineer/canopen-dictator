@@ -14,6 +14,7 @@ use std::rc::Rc;
 use anyhow::Result;
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
+use canopen_dictator_canopennode::defaults;
 use canopen_dictator_canopennode::gen_c::DEFAULT_NAME;
 use canopen_dictator_core::editor::{self, Editor, ListRow, SettingField};
 use canopen_dictator_core::model::*;
@@ -512,13 +513,14 @@ impl Gui {
         }
     }
 
-    /// Ask for a target and run an exporter.
+    /// Ask for a target and run an exporter; `warnings` go into the status.
     // TODO: remember export targets in the project so re-export is one click.
     fn export(
         &self,
         what: &str,
         default_name: &str,
         ext: &str,
+        warnings: &[String],
         run: impl FnOnce(&ObjectDictionary, &Path) -> Result<()>,
     ) -> Result<()> {
         let Some(path) = self
@@ -530,7 +532,10 @@ impl Gui {
             return Ok(());
         };
         run(&self.editor.borrow().od, &path)?;
-        self.status(format!("Exported {what} to {}", path.display()));
+        self.status(io::with_warnings(
+            format!("Exported {what} to {}", path.display()),
+            warnings,
+        ));
         Ok(())
     }
 
@@ -789,30 +794,42 @@ pub fn run(initial: Option<PathBuf>) -> Result<()> {
         "CanFestival C code",
         "ObjDict.c",
         "c",
+        &[],
         io::export_c
     ));
-    on!(on_export_canopennode, |g| g.export(
-        "CANopenNode C code",
-        "OD.c",
-        "c",
-        |od, path| io::export_canopennode(od, path, DEFAULT_NAME)
-    ));
+    on!(on_export_canopennode, |g| {
+        let warnings = defaults::check(&g.editor.borrow().od);
+        g.export("CANopenNode C code", "OD.c", "c", &warnings, |od, path| {
+            io::export_canopennode(od, path, DEFAULT_NAME)
+        })
+    });
     on!(on_export_od, |g| g.export(
         "CanFestival project",
         "ObjDict.od",
         "od",
+        &[],
         io::export_od
     ));
     on!(on_export_eds, |g| {
         let name = format!("{}.eds", g.editor.borrow().project_stem());
-        g.export("EDS", &name, "eds", io::export_eds)
+        g.export("EDS", &name, "eds", &[], io::export_eds)
     });
     on!(on_export_docs, |g| {
         let stem = g.editor.borrow().project_stem();
         let project = g.app().get_file_label().to_string();
-        g.export("documentation", &format!("{stem}.md"), "md", |od, path| {
-            io::export_markdown(od, path, &project)
-        })
+        g.export(
+            "documentation",
+            &format!("{stem}.md"),
+            "md",
+            &[],
+            |od, path| io::export_markdown(od, path, &project),
+        )
+    });
+    on!(on_canopennode_defaults, |g| {
+        let changes = defaults::apply(&mut g.editor.borrow_mut().od);
+        g.refresh_dirty();
+        g.status(io::defaults_message(&changes));
+        Ok(())
     });
     on!(on_install_cmake_package, |g| crate::cmake::install()
         .and_then(|_| crate::cmake::dir())

@@ -10,6 +10,7 @@ use anyhow::{Result, anyhow};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::widgets::{ListState, TableState};
 
+use canopen_dictator_canopennode::defaults;
 use canopen_dictator_canopennode::gen_c::DEFAULT_NAME;
 use canopen_dictator_core::editor::{Editor, ListRow, SettingField, value_ok};
 use canopen_dictator_core::model::*;
@@ -733,8 +734,23 @@ impl App {
 
     fn export_to(&mut self, kind: ExportKind, path: PathBuf) {
         self.mode = Mode::Normal;
+        let warnings = match kind {
+            ExportKind::CanopenNode => defaults::check(&self.ed.od),
+            _ => Vec::new(),
+        };
         match kind.run(&self.ed, &path) {
-            Ok(()) => self.info(format!("Exported {} to {}", kind.label(), path.display())),
+            Ok(()) => {
+                self.info(io::with_warnings(
+                    format!("Exported {} to {}", kind.label(), path.display()),
+                    &warnings,
+                ));
+                if !warnings.is_empty() {
+                    self.mode = Mode::Message {
+                        title: format!("Export warnings ({})", warnings.len()),
+                        lines: warnings,
+                    };
+                }
+            }
             Err(e) => self.error(e),
         }
     }
@@ -800,6 +816,16 @@ impl App {
             KeyCode::Char('q') => self.guard(After::Quit),
             KeyCode::Char('?') | KeyCode::F(1) => self.mode = Mode::Help,
             KeyCode::Char('x') => self.mode = Mode::Export(0),
+            KeyCode::Char('N') if !ctrl => {
+                let changes = defaults::apply(&mut self.ed.od);
+                self.info(io::defaults_message(&changes));
+                if !changes.is_empty() {
+                    self.mode = Mode::Message {
+                        title: format!("CANopenNode defaults ({})", changes.len()),
+                        lines: changes,
+                    };
+                }
+            }
             KeyCode::Char('s') | KeyCode::F(2) => {
                 self.screen = match self.screen {
                     Screen::Editor => Screen::Settings,
@@ -1101,7 +1127,7 @@ impl App {
                     Mode::Confirm(Confirm::OverwriteExport { kind, path })
                 } else {
                     self.export_to(kind, path);
-                    Mode::Normal
+                    std::mem::replace(&mut self.mode, Mode::Normal)
                 }
             }
         }
@@ -1126,7 +1152,10 @@ impl App {
                 self.save_to(path, after);
                 return std::mem::replace(&mut self.mode, Mode::Normal);
             }
-            Confirm::OverwriteExport { kind, path } => self.export_to(kind, path),
+            Confirm::OverwriteExport { kind, path } => {
+                self.export_to(kind, path);
+                return std::mem::replace(&mut self.mode, Mode::Normal);
+            }
         }
         Mode::Normal
     }

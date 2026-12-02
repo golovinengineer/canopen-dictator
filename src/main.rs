@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use anyhow::{Result, anyhow, bail};
+use canopen_dictator_canopennode::defaults;
 use canopen_dictator_canopennode::gen_c::DEFAULT_NAME;
 use canopen_dictator_core::project;
 
@@ -37,8 +38,11 @@ Usage:
       C symbols for this export: it replaces the project's CanFestival node
       name (NAME_Data, ..., and the .od node name) and is the CANopenNode
       object dictionary name (NAME_RAM, NAME_ENTRY_H1000, ...; OD without
-      --prefix). --strict fails without writing anything when importing a
-      .od gives warnings.
+      --prefix). --canopennode warns about count labels that differ from
+      CANopenNode's doc/objectDictionary.md and about a missing NMT, EM,
+      HB_PROD or EM_PROD object, which its CANopen.c needs. --strict fails
+      without writing anything when importing a .od, or --canopennode,
+      gives warnings.
 
   dictator check PROJECT [--strict]
       Load the project as export does and write nothing: fails on values
@@ -48,6 +52,14 @@ Usage:
   dictator import FILE.xdd|FILE.eds|FILE.od OUT.objdict
       Convert a CANopenEditor XDD, an EDS or a CanFestival .od into a project
       file.
+
+  dictator canopennode-defaults PROJECT
+      Fill in CANopenNode's count labels and storage groups on the standard
+      objects of a .objdict project where they are empty, and print what
+      was set. Values already set are kept. An empty storage group is
+      taken as unset, though it also means RAM, so on a project imported
+      from CANopenEditor's EDS or XDD, communication objects kept in RAM
+      would move to PERSIST_COMM; it is meant for other projects.
 
   dictator cmake install | uninstall | dir
       install writes the CMake package for this binary to a per-user
@@ -93,15 +105,18 @@ fn export(args: &[String], check: bool) -> Result<()> {
     }
     // Values that won't export fail here, once, rather than as a warning
     // from the open followed by the same text as the error.
-    let (mut od, warnings) = io::open(&input)?;
+    let (mut od, mut warnings) = io::open(&input)?;
     if let Some(prefix) = &prefix {
         od.canfestival.node_name = prefix.clone();
     }
     io::check_values(&od)?;
+    if outputs.iter().any(|(kind, _)| kind == "--canopennode") {
+        warnings.extend(defaults::check(&od));
+    }
     let failed = strict && !warnings.is_empty();
     print_warnings(warnings);
     if failed {
-        bail!("not exported: --strict and the import gave warnings");
+        bail!("not exported: --strict and there were warnings");
     }
     let project_name = input
         .file_name()
@@ -144,6 +159,28 @@ fn import(args: &[String]) -> Result<()> {
     io::create_parent(output_path)?;
     project::save(&od, output_path)?;
     println!("wrote {output}");
+    Ok(())
+}
+
+fn canopennode_defaults(args: &[String]) -> Result<()> {
+    let [project] = args else {
+        bail!("canopennode-defaults needs a .objdict project file");
+    };
+    let path = Path::new(project);
+    if io::is_import(path) {
+        bail!("{project} is not a project; make one with `dictator import` first");
+    }
+    let mut od = project::load(path)?;
+    let changes = defaults::apply(&mut od);
+    if changes.is_empty() {
+        println!("{project}: nothing to fill in");
+        return Ok(());
+    }
+    for change in changes {
+        println!("{change}");
+    }
+    project::save(&od, path)?;
+    println!("wrote {project}");
     Ok(())
 }
 
@@ -229,6 +266,7 @@ fn main() -> ExitCode {
         Some("export") => export(&args[1..], false),
         Some("check") => export(&args[1..], true),
         Some("import") => import(&args[1..]),
+        Some("canopennode-defaults") => canopennode_defaults(&args[1..]),
         Some("cmake") => cmake::command(&args[1..]),
         Some("-h" | "--help" | "help") => {
             print!("{USAGE}");

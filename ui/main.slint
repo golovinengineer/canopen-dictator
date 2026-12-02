@@ -95,6 +95,7 @@ export global App {
     callback export-eds();
     callback export-docs();
     callback export-od();
+    callback canopennode-defaults();
     callback install-cmake-package();
     callback install-command-line-tool();
     callback uninstall-command-line-tool();
@@ -957,6 +958,13 @@ export component MainWindow inherits Window {
             }
 
             MenuSeparator { }
+
+            MenuItem {
+                title: "Fill In CANopenNode Defaults";
+                activated => {
+                    App.canopennode-defaults();
+                }
+            }
 
             Menu {
                 title: "Export";
