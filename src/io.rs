@@ -7,7 +7,7 @@ use std::path::Path;
 use anyhow::{Context, Result, anyhow, bail};
 
 use canopen_dictator_canfestival as canfestival;
-use canopen_dictator_canopennode::xdd;
+use canopen_dictator_canopennode::{gen_c as canopennode, xdd};
 use canopen_dictator_core::model::ObjectDictionary;
 use canopen_dictator_core::{eds, export, project};
 
@@ -93,6 +93,16 @@ pub fn export_c(od: &ObjectDictionary, path: &Path) -> Result<()> {
     write(&header, h)
 }
 
+/// CANopenNode v4 `<path>` and the matching `.h` next to it, for the
+/// object dictionary `name` (`OD` unless several are linked together).
+pub fn export_canopennode(od: &ObjectDictionary, path: &Path, name: &str) -> Result<()> {
+    check_values(od)?;
+    let header = path.with_extension("h");
+    let (c, h) = canopennode::generate(od, name, &file_name(&header)?)?;
+    write(path, c)?;
+    write(&header, h)
+}
+
 /// CanFestival `.od` project, for objdictedit.
 pub fn export_od(od: &ObjectDictionary, path: &Path) -> Result<()> {
     check_values(od)?;
@@ -161,8 +171,11 @@ mod tests {
 
         let dir = std::env::temp_dir().join(format!("dictator-io-test-{}", std::process::id()));
         type Export = fn(&ObjectDictionary, &Path) -> Result<()>;
-        let exports: [(&str, Export); 4] = [
+        let exports: [(&str, Export); 5] = [
             ("ObjDict.c", export_c),
+            ("OD.c", |od, p| {
+                export_canopennode(od, p, canopennode::DEFAULT_NAME)
+            }),
             ("example.od", export_od),
             ("example.eds", export_eds),
             ("example.md", |od, p| {

@@ -139,3 +139,36 @@ fn export_prefix_replaces_the_node_name() {
     assert!(stderr.contains("`--prefix`"), "{stderr}");
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn export_canopennode_writes_c_and_h_named_by_prefix() {
+    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/example/example.objdict");
+    let dir = std::env::temp_dir().join(format!("dictator-cli-canopennode-{}", std::process::id()));
+    let export = |file: &str, prefix: &[&str]| {
+        let out = Command::new(env!("CARGO_BIN_EXE_dictator"))
+            .arg("export")
+            .arg(&project)
+            .arg("--canopennode")
+            .arg(dir.join(file))
+            .args(prefix)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{out:?}");
+        let read = |name: &str| std::fs::read_to_string(dir.join(name)).unwrap();
+        (read(file), read(&file.replace(".c", ".h")))
+    };
+
+    let (c, h) = export("OD.c", &[]);
+    assert!(c.contains("#include \"OD.h\""), "{c}");
+    assert!(h.contains("extern OD_ATTR_RAM OD_RAM_t OD_RAM;"), "{h}");
+    // Re-exporting an unchanged project gives the same bytes.
+    assert_eq!(export("OD.c", &[]), (c, h));
+
+    let (c, h) = export("ODxyz.c", &["--prefix", "ODxyz"]);
+    assert!(c.contains("#include \"ODxyz.h\""), "{c}");
+    assert!(
+        h.contains("extern ODxyz_ATTR_RAM ODxyz_RAM_t ODxyz_RAM;"),
+        "{h}"
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}
