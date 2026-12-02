@@ -39,6 +39,7 @@ use toml::{Table, Value};
 
 use crate::model::*;
 
+/// When to raise it: docs/ARCHITECTURE.md, "Project file format".
 pub const FORMAT_VERSION: i64 = 1;
 pub const EXTENSION: &str = "objdict";
 
@@ -276,9 +277,16 @@ fn read_sub(t: &Table, sub: u8, name: String, ctx: &str) -> Result<SubObject> {
 pub fn from_toml(text: &str) -> Result<ObjectDictionary> {
     // Multi-line strings would keep the \r of CRLF line endings.
     let root: Table = text.replace("\r\n", "\n").parse()?;
-    match get_int(&root, "format") {
-        Some(FORMAT_VERSION) => {}
-        Some(v) => bail!("unsupported project format {v} (this build reads {FORMAT_VERSION})"),
+    match root.get("format") {
+        Some(Value::Integer(FORMAT_VERSION)) => {}
+        Some(Value::Integer(v)) if *v > FORMAT_VERSION => bail!(
+            "project format {v} needs a newer Dictator; {} reads formats up to {FORMAT_VERSION}, \
+             so update it (in CI, the GitHub Action's tag or `version` input, or \
+             `DICTATOR_VERSION` in the GitLab example)",
+            env!("CARGO_PKG_VERSION")
+        ),
+        Some(Value::Integer(v)) => bail!("unknown project format {v}"),
+        Some(v) => bail!("project format must be a whole number, not {v}"),
         None => bail!("not an object dictionary project (no `format` key)"),
     }
     let mut od = ObjectDictionary::default();

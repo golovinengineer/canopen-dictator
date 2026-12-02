@@ -47,6 +47,16 @@ RECORD have a `sub = [ {...}, ]` array with sub 0 written explicitly, and
 per-subindex descriptions in `[object.0xNNNN.doc]`. Defaults and limits are
 strings so `0x22000508` and `$NODEID+0x180` survive as typed.
 
+`format` versions the file. Raise `FORMAT_VERSION` when an older build would
+misread a new key or meaning, or lose data that matters when it saves (older
+builds drop unknown keys). An older format is migrated in memory on load; a
+newer one is refused with a message to update Dictator. Saving keeps the
+file's format unless the content needs a newer one; then it raises the
+format and tells the user (as Cargo does with `Cargo.lock`), so mixed-version
+teams and CI pinned to an older Dictator keep working until someone uses the
+new feature. Only format 1 exists; the migration and keep-format code come
+with the first format change.
+
 ### What "CanFestival-compatible" means here
 
 `crates/canopen-dictator-canfestival` is a port of CanFestival's `node.py`, `eds_utils.py` and

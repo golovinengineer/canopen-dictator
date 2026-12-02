@@ -61,3 +61,31 @@ fn value_problems_name_each_value_that_wont_export() {
         ["0x1001: default 300 does not fit UNSIGNED8"]
     );
 }
+
+#[test]
+fn format_key_is_checked() {
+    let err = |format: &str| project::from_toml(format).unwrap_err().to_string();
+    assert_eq!(
+        err("format = 2"),
+        format!(
+            "project format 2 needs a newer Dictator; {} reads formats up to 1, so update it \
+             (in CI, the GitHub Action's tag or `version` input, or `DICTATOR_VERSION` in the \
+             GitLab example)",
+            env!("CARGO_PKG_VERSION")
+        )
+    );
+    assert_eq!(err("format = 0"), "unknown project format 0");
+    assert_eq!(
+        err("format = 1.0"),
+        "project format must be a whole number, not 1.0"
+    );
+    assert_eq!(err("format = -1"), "unknown project format -1");
+    assert_eq!(
+        err("format = \"1\""),
+        "project format must be a whole number, not \"1\""
+    );
+    assert_eq!(
+        err(""),
+        "not an object dictionary project (no `format` key)"
+    );
+}
