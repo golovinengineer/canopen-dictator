@@ -443,7 +443,7 @@ impl Gui {
     }
 
     fn open_path(&self, path: &Path) -> Result<()> {
-        let (od, warnings) = io::open(path)?;
+        let (od, warnings) = io::open(path, None)?;
         let message = io::open_message(path, od.objects.len(), &warnings);
         if io::is_import(path) {
             // An import becomes an unsaved project; Save asks for a TOML path.

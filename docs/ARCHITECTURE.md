@@ -24,6 +24,7 @@ CANopenNode v4 C is generated as CANopenEditor writes it.
 | Callbacks default to off | CanFestival's own default; enabled per object |
 | Exports use the project's `created` time for creation *and* modification | Re-exporting an unchanged project gives byte-identical files |
 | Workspace of four crates; `canopen-dictator-canfestival` is LGPL-2.1-or-later, the rest MIT OR Apache-2.0 | The C generator is a port of LGPL CanFestival code and cannot be relicensed; keeping it in its own crate leaves everything else permissive. CANopenNode and CANopenEditor formats live in `canopen-dictator-canopennode`; `canopen-dictator-core` keeps the model, the project file and the tool-neutral exports |
+| The CMake module's `STACK canfestival` is an error asking for `co_stack`, not an alias | Up to 0.4 it generated co_stack C; current upstream CanFestival (#51) is a different stack, so silently switching or keeping an alias that later changes meaning would break builds confusingly. `--c` without `--stack` stays co_stack for existing scripts |
 | Slint used under its Royalty-free License 2.0, attribution via `AboutSlint` in the About dialog | Desktop use is free under any app licence; the GPLv3 option would force GPL on the whole binary |
 
 ## Notes
@@ -131,9 +132,10 @@ from those files. Rules worth knowing:
   object's label differs from that table, or no enabled object has one of
   the labels single-dictionary `CANopen.c` needs exactly once (`NMT`, `EM`,
   `HB_PROD`, `EM_PROD`).
-  It is a check at the export, not in `check`, because the project doesn't
-  name its stack yet. `tests/cmake` compiles CANopenNode's `CANopen.c`
-  against `example.od` exported that way.
+  The export runs it, and `check` with `--stack canopennode`, since the
+  project doesn't name its stack yet. `tests/cmake` imports `example.od`,
+  fills in the defaults, generates C with the CMake module's
+  `STACK canopennode` and compiles CANopenNode's `CANopen.c` against it.
 
 Deliberate differences and gaps: the leading comment is Dictator's and
 uses the project's `created` time for both dates (no tool version, export

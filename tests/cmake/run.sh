@@ -4,7 +4,8 @@
 # Build this project with the given dictator binary, then check that a
 # rebuild with nothing changed doesn't regenerate the object dictionary and
 # that touching the project file does. Then build from .objdict and
-# .objdict.toml imports of the example.
+# .objdict.toml imports of the example, and check that STACK canfestival
+# fails, pointing at co_stack.
 #
 #   tests/cmake/run.sh DICTATOR BUILD_DIR [cmake configure options...]
 set -eu
@@ -39,4 +40,12 @@ for name in example.objdict example.objdict.toml; do
   cmake --build "$build" >"$build/log"
   grep -q "Generating ObjDict.c from $build/$name" "$build/log"
 done
+
+echo 'include("${Dictator_DIR}/Dictator.cmake")
+dictator_add_object_dictionary(od PROJECT x STACK canfestival)' >"$build/canfestival.cmake"
+if cmake -DDictator_DIR="$here/../../cmake" -P "$build/canfestival.cmake" 2>"$build/log"; then
+  echo "FAIL: STACK canfestival was accepted" >&2
+  exit 1
+fi
+grep -q "use STACK co_stack" "$build/log"
 echo "OK"

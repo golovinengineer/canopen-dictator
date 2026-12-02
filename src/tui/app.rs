@@ -628,7 +628,7 @@ impl App {
     }
 
     pub fn open_path(&mut self, path: &Path) {
-        match io::open(path) {
+        match io::open(path, None) {
             Ok((od, warnings)) => {
                 self.info(io::open_message(path, od.objects.len(), &warnings));
                 let import = io::is_import(path);
