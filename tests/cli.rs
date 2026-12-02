@@ -174,6 +174,91 @@ fn export_canopennode_writes_c_and_h_named_by_prefix() {
 }
 
 #[test]
+fn format_overrides_the_extension_and_stack_picks_what_c_generates() {
+    let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/example");
+    let dir = std::env::temp_dir().join(format!("dictator-cli-format-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let run = |args: &[&std::ffi::OsStr]| {
+        let out = Command::new(env!("CARGO_BIN_EXE_dictator"))
+            .args(args)
+            .output()
+            .unwrap();
+        (
+            out.status.success(),
+            String::from_utf8_lossy(&out.stderr).into_owned(),
+        )
+    };
+
+    // The example .od under a name that doesn't say its format.
+    let project = dir.join("example.project");
+    std::fs::copy(assets.join("example.od"), &project).unwrap();
+    assert!(!run(&["check".as_ref(), project.as_ref()]).0);
+    let (ok, stderr) = run(&[
+        "check".as_ref(),
+        project.as_ref(),
+        "--format".as_ref(),
+        "od".as_ref(),
+    ]);
+    assert!(ok, "{stderr}");
+    let imported = dir.join("example.objdict");
+    let (ok, stderr) = run(&[
+        "import".as_ref(),
+        project.as_ref(),
+        imported.as_ref(),
+        "--format".as_ref(),
+        "od".as_ref(),
+    ]);
+    assert!(ok, "{stderr}");
+    let (ok, stderr) = run(&[
+        "check".as_ref(),
+        project.as_ref(),
+        "--format".as_ref(),
+        "dcf".as_ref(),
+    ]);
+    assert!(!ok);
+    assert!(
+        stderr.contains("unknown format dcf (supported: toml, xdd, od, eds)"),
+        "{stderr}"
+    );
+
+    // --stack canopennode makes --c what --canopennode is.
+    let objdict = assets.join("example.objdict");
+    let export = |out: &Path, flags: &[&str]| {
+        let mut args: Vec<&std::ffi::OsStr> = vec!["export".as_ref(), objdict.as_ref()];
+        args.extend(flags.iter().map(std::ffi::OsStr::new));
+        args.push(out.as_ref());
+        run(&args)
+    };
+    let (ok, stderr) = export(&dir.join("a/OD.c"), &["--stack", "canopennode", "--c"]);
+    assert!(ok, "{stderr}");
+    let (ok, stderr) = export(&dir.join("b/OD.c"), &["--canopennode"]);
+    assert!(ok, "{stderr}");
+    for name in ["OD.c", "OD.h"] {
+        let read = |sub: &str| std::fs::read(dir.join(sub).join(name)).unwrap();
+        assert_eq!(read("a"), read("b"), "{name}");
+    }
+
+    let c = dir.join("c/OD.c");
+    let (ok, stderr) = export(&c, &["--stack", "canfestival", "--c"]);
+    assert!(!ok);
+    assert!(
+        stderr.contains(
+            "current upstream CanFestival isn't supported yet (#51); for the co_stack fork use \
+             `--stack co_stack`"
+        ),
+        "{stderr}"
+    );
+    let (ok, stderr) = export(&c, &["--stack", "cf3", "--c"]);
+    assert!(!ok);
+    assert!(
+        stderr.contains("unknown stack cf3 (supported: co_stack, canopennode)"),
+        "{stderr}"
+    );
+    assert!(!c.exists(), "wrote {}", c.display());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn canopennode_defaults_make_a_strict_canopennode_export_pass() {
     let dir = std::env::temp_dir().join(format!("dictator-cli-defaults-{}", std::process::id()));
     let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/example/example.od");
@@ -209,6 +294,11 @@ fn canopennode_defaults_make_a_strict_canopennode_export_pass() {
         "{stderr}"
     );
     assert!(!c.exists(), "--strict wrote {}", c.display());
+    let check = || {
+        let stack = ["--stack", "canopennode", "--strict"].map(std::ffi::OsStr::new);
+        run(&[&["check".as_ref(), project.as_ref()], &stack[..]].concat()).0
+    };
+    assert!(!check());
 
     let (ok, stdout, _) = defaults(&project);
     assert!(ok);
@@ -231,6 +321,7 @@ fn canopennode_defaults_make_a_strict_canopennode_export_pass() {
     let (ok, _, stderr) = export();
     assert!(ok, "{stderr}");
     assert!(!stderr.contains("warning"), "{stderr}");
+    assert!(check());
 
     let mut od = canopen_dictator_core::project::load(&project).unwrap();
     od.objects.remove(&0x1017);

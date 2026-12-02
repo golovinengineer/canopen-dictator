@@ -26,16 +26,24 @@ pub fn is_import(path: &Path) -> bool {
     IMPORT_EXTENSIONS.contains(&extension(path).as_str())
 }
 
-/// Open a native project or import an XDD / EDS / `.od`, by file extension.
+/// Open a native project (`toml`) or import an XDD / EDS / `.od` (`xdd`,
+/// `eds`, `od`): `format` if given (`--format`), else by file extension.
 /// Also returns warnings: what an import could not carry over, and the
 /// values that won't export (see [`ObjectDictionary::value_problems`]).
 /// Those values are kept, so they can be fixed in the editor.
-pub fn open(path: &Path) -> Result<(ObjectDictionary, Vec<String>)> {
-    let (od, mut warnings) = match extension(path).as_str() {
+pub fn open(path: &Path, format: Option<&str>) -> Result<(ObjectDictionary, Vec<String>)> {
+    let format = format.unwrap_or(match extension(path).as_str() {
+        "od" => "od",
+        "xdd" | "xdc" | "xpd" => "xdd",
+        "eds" => "eds",
+        _ => "toml",
+    });
+    let (od, mut warnings) = match format {
         "od" => canfestival::od::load(path).map(|i| (i.od, i.warnings))?,
-        "xdd" | "xdc" | "xpd" => (xdd::load(path)?, Vec::new()),
+        "xdd" => (xdd::load(path)?, Vec::new()),
         "eds" => (eds::load(path)?, Vec::new()),
-        _ => (project::load(path)?, Vec::new()),
+        "toml" => (project::load(path)?, Vec::new()),
+        other => bail!("unknown format {other} (supported: toml, xdd, od, eds)"),
     };
     warnings.extend(
         od.value_problems()
@@ -171,7 +179,7 @@ mod tests {
             "example.eds",
             "example.od",
         ] {
-            let (_, warnings) = open(&asset(name)).unwrap();
+            let (_, warnings) = open(&asset(name), None).unwrap();
             assert!(
                 !warnings.iter().any(|w| w.contains("before exporting")),
                 "{name}: {warnings:?}"
@@ -212,7 +220,7 @@ mod tests {
         for name in ["bad.objdict", "bad.objdict.toml"] {
             let saved = dir.join(name);
             project::save(&od, &saved).unwrap();
-            let (opened, warnings) = open(&saved).unwrap();
+            let (opened, warnings) = open(&saved, None).unwrap();
             assert_eq!(opened.objects[&0x1001].subs[0].default, "300", "{name}");
             assert_eq!(
                 warnings,

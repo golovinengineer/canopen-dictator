@@ -31,10 +31,15 @@ Usage:
       --gui, it opens a window. --tui forces the terminal UI. The
       DICTATOR_UI environment variable (gui or tui) sets the default.
 
-  dictator export PROJECT [--c FILE.c] [--canopennode FILE.c] [--od FILE.od]
-                 [--eds FILE.eds] [--md FILE.md] [--prefix NAME] [--strict]
-      Generate CanFestival C (+ .h next to it), CANopenNode v4 C (+ .h),
-      a CanFestival .od project, EDS and Markdown docs. --prefix names the
+  dictator export PROJECT [--format FORMAT] [--c FILE.c] [--stack STACK]
+                 [--canopennode FILE.c] [--od FILE.od] [--eds FILE.eds]
+                 [--md FILE.md] [--prefix NAME] [--strict]
+      Generate C for a CANopen stack (+ .h next to it), a CanFestival .od
+      project, EDS and Markdown docs. --stack is the stack --c generates
+      for: co_stack (the default; the CanFestival fork) or canopennode
+      (CANopenNode v4, as --canopennode). --format is the project's format:
+      toml (.objdict), xdd (.xdd/.xdc/.xpd), od or eds; by default it comes
+      from the file extension, anything else being toml. --prefix names the
       C symbols for this export: it replaces the project's CanFestival node
       name (NAME_Data, ..., and the .od node name) and is the CANopenNode
       object dictionary name (NAME_RAM, NAME_ENTRY_H1000, ...; OD without
@@ -44,14 +49,15 @@ Usage:
       without writing anything when importing a .od, or --canopennode,
       gives warnings.
 
-  dictator check PROJECT [--strict]
+  dictator check PROJECT [--format FORMAT] [--stack STACK] [--strict]
       Load the project as export does and write nothing: fails on values
       that don't fit their type, and with --strict on import warnings too.
-      Problems specific to one output show up only in export.
+      With --stack canopennode it also warns as --canopennode does; other
+      problems specific to one output show up only in export.
 
-  dictator import FILE.xdd|FILE.eds|FILE.od OUT.objdict
+  dictator import FILE.xdd|FILE.eds|FILE.od OUT.objdict [--format FORMAT]
       Convert a CANopenEditor XDD, an EDS or a CanFestival .od into a project
-      file.
+      file; --format as for export.
 
   dictator canopennode-defaults PROJECT
       Fill in CANopenNode's count labels and storage groups on the standard
@@ -79,6 +85,8 @@ fn export(args: &[String], check: bool) -> Result<()> {
     let mut input: Option<PathBuf> = None;
     let mut outputs: Vec<(String, PathBuf)> = Vec::new();
     let mut prefix: Option<String> = None;
+    let mut format: Option<String> = None;
+    let mut stack: Option<String> = None;
     let mut strict = false;
     let mut it = args.iter();
     while let Some(arg) = it.next() {
@@ -93,6 +101,11 @@ fn export(args: &[String], check: bool) -> Result<()> {
                 let name = it.next().ok_or_else(|| anyhow!("--prefix needs a name"))?;
                 prefix = Some(name.clone());
             }
+            "--format" => format = Some(format_arg(it.next())?),
+            "--stack" => {
+                let name = it.next().ok_or_else(|| anyhow!("--stack needs a name"))?;
+                stack = Some(name.clone());
+            }
             "--strict" => strict = true,
             other if other.starts_with("--") => bail!("unknown option {other}"),
             other if input.is_none() => input = Some(PathBuf::from(other)),
@@ -103,14 +116,32 @@ fn export(args: &[String], check: bool) -> Result<()> {
     if outputs.is_empty() && !check {
         bail!("export needs at least one of --c, --canopennode, --od, --eds, --md");
     }
+    // What --c generates; co_stack, as before --stack, when not given.
+    match stack.as_deref().unwrap_or("co_stack") {
+        "co_stack" => {}
+        "canopennode" => {
+            for (kind, _) in &mut outputs {
+                if kind == "--c" {
+                    *kind = "--canopennode".into();
+                }
+            }
+        }
+        "canfestival" => bail!(
+            "current upstream CanFestival isn't supported yet (#51); for the co_stack fork use \
+             `--stack co_stack`"
+        ),
+        other => bail!("unknown stack {other} (supported: co_stack, canopennode)"),
+    }
     // Values that won't export fail here, once, rather than as a warning
     // from the open followed by the same text as the error.
-    let (mut od, mut warnings) = io::open(&input)?;
+    let (mut od, mut warnings) = io::open(&input, format.as_deref())?;
     if let Some(prefix) = &prefix {
         od.canfestival.node_name = prefix.clone();
     }
     io::check_values(&od)?;
-    if outputs.iter().any(|(kind, _)| kind == "--canopennode") {
+    if stack.as_deref() == Some("canopennode")
+        || outputs.iter().any(|(kind, _)| kind == "--canopennode")
+    {
         warnings.extend(defaults::check(&od));
     }
     let failed = strict && !warnings.is_empty();
@@ -143,18 +174,29 @@ fn print_warnings(warnings: Vec<String>) {
     }
 }
 
-/// `io::open`, printing import warnings to stderr.
-fn open(path: &Path) -> Result<canopen_dictator_core::model::ObjectDictionary> {
-    let (od, warnings) = io::open(path)?;
-    print_warnings(warnings);
-    Ok(od)
+/// The value of `--format`.
+fn format_arg(value: Option<&String>) -> Result<String> {
+    value
+        .cloned()
+        .ok_or_else(|| anyhow!("--format needs one of toml, xdd, od, eds"))
 }
 
 fn import(args: &[String]) -> Result<()> {
-    let [input, output] = args else {
+    let mut format = None;
+    let mut files = Vec::new();
+    let mut it = args.iter();
+    while let Some(arg) = it.next() {
+        match arg.as_str() {
+            "--format" => format = Some(format_arg(it.next())?),
+            other if other.starts_with("--") => bail!("unknown option {other}"),
+            other => files.push(other),
+        }
+    }
+    let [input, output] = files[..] else {
         bail!("import needs an input .xdd, .eds or .od and an output .objdict");
     };
-    let od = open(Path::new(input))?;
+    let (od, warnings) = io::open(Path::new(input), format.as_deref())?;
+    print_warnings(warnings);
     let output_path = Path::new(output);
     io::create_parent(output_path)?;
     project::save(&od, output_path)?;

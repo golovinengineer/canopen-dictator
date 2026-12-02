@@ -4,11 +4,11 @@
 # run.sh. The example .objdict keeps a UNICODE_STRING object that
 # CanFestival can't export, so this uses the example's CanFestival .od;
 # run.sh also builds .objdict and .objdict.toml imports of it via OD_PROJECT.
-# The project is generated twice, once with PREFIX, for two nodes in one
-# shared module.
+# The project is generated twice, the second time with PREFIX and FORMAT, for
+# two nodes in one shared module.
 #
-# It also exports the .od for CANopenNode, after canopennode-defaults, and
-# compiles CANopenNode's CANopen.c against it.
+# It also exports the example .objdict, which has CANopenNode's count labels,
+# for CANopenNode and compiles CANopenNode's CANopen.c against it.
 
 cmake_minimum_required(VERSION 3.20...4.5)
 project(dictator_cmake_test LANGUAGES C)
@@ -36,18 +36,20 @@ target_include_directories(canfestival INTERFACE "${co_stack_SOURCE_DIR}/include
 set(OD_PROJECT "${CMAKE_CURRENT_SOURCE_DIR}/../../assets/example/example.od"
   CACHE FILEPATH "Project file the object dictionary is generated from")
 
-find_package(Dictator 0.2 REQUIRED)
+find_package(Dictator 0.4.99 REQUIRED)
 dictator_add_object_dictionary(od
   PROJECT  "${OD_PROJECT}"
-  STACK    canfestival
-  NAME     ObjDict
+  STACK    co_stack
   LINK     canfestival
   EDS      example.eds
   MARKDOWN example.md)
 
+# The example .od under a name that doesn't say its format.
+configure_file("${CMAKE_CURRENT_SOURCE_DIR}/../../assets/example/example.od" NodeB.project COPYONLY)
 dictator_add_object_dictionary(od_b
-  PROJECT  "${OD_PROJECT}"
-  STACK    canfestival
+  PROJECT  "${CMAKE_CURRENT_BINARY_DIR}/NodeB.project"
+  FORMAT   od
+  STACK    co_stack
   NAME     NodeB
   PREFIX   NodeB
   LINK     canfestival)
@@ -72,18 +74,23 @@ FetchContent_Declare(canopennode
   URL https://github.com/CANopenNode/CANopenNode/archive/9b8beed8367241e96ac03f916cd5a500bcb2cf23.tar.gz
   URL_HASH SHA256=2c4685768966ac61c958c9552c32ac405a35e8768af8a0764ba395d66a29f69d)
 FetchContent_MakeAvailable(canopennode)
+# CO_driver_target.h is in example/, next to an OD.h of its own; the generated
+# OD.h, od_canopennode's own include directory, comes first.
+add_library(canopennode INTERFACE)
+target_include_directories(canopennode INTERFACE
+  "${canopennode_SOURCE_DIR}" "${canopennode_SOURCE_DIR}/example")
+# The co_stack -> CANopenNode path: the CanFestival example, imported and
+# given the standard CANopenNode properties.
 set(example_od "${CMAKE_CURRENT_SOURCE_DIR}/../../assets/example/example.od")
-set(od_dir "${CMAKE_CURRENT_BINARY_DIR}/canopennode")
-add_custom_command(
-  OUTPUT "${od_dir}/OD.c" "${od_dir}/OD.h"
-  BYPRODUCTS "${od_dir}/example.objdict"
-  COMMAND "${DICTATOR_EXECUTABLE}" import "${example_od}" "${od_dir}/example.objdict"
-  COMMAND "${DICTATOR_EXECUTABLE}" canopennode-defaults "${od_dir}/example.objdict"
-  COMMAND "${DICTATOR_EXECUTABLE}" export "${od_dir}/example.objdict" --canopennode "${od_dir}/OD.c" --strict
+set(migrated "${CMAKE_CURRENT_BINARY_DIR}/migrated.objdict")
+add_custom_command(OUTPUT "${migrated}"
+  COMMAND "${DICTATOR_EXECUTABLE}" import "${example_od}" "${migrated}"
+  COMMAND "${DICTATOR_EXECUTABLE}" canopennode-defaults "${migrated}"
   DEPENDS "${example_od}" "${DICTATOR_EXECUTABLE}"
-  COMMENT "Generating CANopenNode OD.c from example.od"
   VERBATIM)
-add_library(canopennode_od OBJECT "${canopennode_SOURCE_DIR}/CANopen.c" "${od_dir}/OD.c")
-# The generated OD.h comes before the one in CANopenNode's example/.
-target_include_directories(canopennode_od PRIVATE
-  "${od_dir}" "${canopennode_SOURCE_DIR}" "${canopennode_SOURCE_DIR}/example")
+dictator_add_object_dictionary(od_canopennode
+  PROJECT "${migrated}"
+  STACK   canopennode
+  LINK    canopennode)
+add_library(canopennode_stack OBJECT "${canopennode_SOURCE_DIR}/CANopen.c")
+target_link_libraries(canopennode_stack PRIVATE od_canopennode)

@@ -5,10 +5,13 @@
 #
 #   dictator_add_object_dictionary(<target>
 #       PROJECT  <file>          # .objdict (or .objdict.toml), .xdd, .eds or .od
-#       STACK    canfestival
-#       NAME     <name>          # <name>.c / <name>.h
-#       [PREFIX  <prefix>]       # C name prefix (<prefix>_Data), instead of
-#                                # the project's node name
+#       [FORMAT  toml|xdd|od|eds] # PROJECT's format, if not its extension's
+#       STACK    co_stack|canopennode
+#       [NAME    <name>]         # <name>.c / <name>.h; ObjDict, or OD for
+#                                # canopennode
+#       [PREFIX  <prefix>]       # C name prefix: co_stack's <prefix>_Data
+#                                # instead of the project's node name,
+#                                # CANopenNode's <prefix>_RAM instead of OD_RAM
 #       [LINK    <targets>...]   # the stack's headers, linked PUBLIC
 #       [EDS     <file>]         # these two are built by <target>_docs;
 #       [MARKDOWN <file>])       # relative paths are in the current build directory
@@ -20,17 +23,26 @@ include_guard(GLOBAL)
 find_program(DICTATOR_EXECUTABLE dictator)
 
 function(dictator_add_object_dictionary target)
-  cmake_parse_arguments(PARSE_ARGV 1 arg "" "PROJECT;STACK;NAME;PREFIX;EDS;MARKDOWN" "LINK")
+  cmake_parse_arguments(PARSE_ARGV 1 arg "" "PROJECT;FORMAT;STACK;NAME;PREFIX;EDS;MARKDOWN" "LINK")
   if(arg_UNPARSED_ARGUMENTS)
     message(FATAL_ERROR "dictator_add_object_dictionary: unknown arguments ${arg_UNPARSED_ARGUMENTS}")
   endif()
-  foreach(required PROJECT STACK NAME)
+  foreach(required PROJECT STACK)
     if(NOT arg_${required})
       message(FATAL_ERROR "dictator_add_object_dictionary: ${required} is required")
     endif()
   endforeach()
-  if(NOT arg_STACK STREQUAL "canfestival")
-    message(FATAL_ERROR "dictator_add_object_dictionary: unknown STACK ${arg_STACK} (supported: canfestival)")
+  if(arg_STACK STREQUAL "co_stack")
+    set(name ObjDict)
+  elseif(arg_STACK STREQUAL "canopennode")
+    set(name OD)
+  elseif(arg_STACK STREQUAL "canfestival")
+    message(FATAL_ERROR "dictator_add_object_dictionary: STACK canfestival (current upstream CanFestival) isn't supported yet (#51); for the co_stack fork, which STACK canfestival generated before Dictator 0.5, use STACK co_stack")
+  else()
+    message(FATAL_ERROR "dictator_add_object_dictionary: unknown STACK ${arg_STACK} (supported: co_stack, canopennode)")
+  endif()
+  if(DEFINED arg_NAME)
+    set(name "${arg_NAME}")
   endif()
   if(NOT EXISTS "${DICTATOR_EXECUTABLE}")
     message(FATAL_ERROR "dictator not found: put it on PATH or set DICTATOR_EXECUTABLE")
@@ -38,17 +50,22 @@ function(dictator_add_object_dictionary target)
 
   get_filename_component(project "${arg_PROJECT}" ABSOLUTE)
   set(dir "${CMAKE_CURRENT_BINARY_DIR}/${target}")
+  set(format)
+  if(DEFINED arg_FORMAT)
+    set(format --format "${arg_FORMAT}")
+  endif()
   set(prefix)
   if(DEFINED arg_PREFIX)
     set(prefix --prefix "${arg_PREFIX}")
   endif()
   add_custom_command(
-    OUTPUT "${dir}/${arg_NAME}.c" "${dir}/${arg_NAME}.h"
-    COMMAND "${DICTATOR_EXECUTABLE}" export "${project}" --c "${dir}/${arg_NAME}.c" ${prefix} --strict
+    OUTPUT "${dir}/${name}.c" "${dir}/${name}.h"
+    COMMAND "${DICTATOR_EXECUTABLE}" export "${project}" ${format}
+            --c "${dir}/${name}.c" --stack ${arg_STACK} ${prefix} --strict
     DEPENDS "${project}" "${DICTATOR_EXECUTABLE}"
-    COMMENT "Generating ${arg_NAME}.c from ${arg_PROJECT}"
+    COMMENT "Generating ${name}.c from ${arg_PROJECT}"
     VERBATIM)
-  add_library(${target} STATIC "${dir}/${arg_NAME}.c")
+  add_library(${target} STATIC "${dir}/${name}.c")
   target_include_directories(${target} PUBLIC "${dir}")
   target_link_libraries(${target} PUBLIC ${arg_LINK})
 
@@ -65,7 +82,7 @@ function(dictator_add_object_dictionary target)
   if(docs)
     add_custom_command(
       OUTPUT ${docs}
-      COMMAND "${DICTATOR_EXECUTABLE}" export "${project}" ${docs_args} --strict
+      COMMAND "${DICTATOR_EXECUTABLE}" export "${project}" ${format} ${docs_args} --strict
       DEPENDS "${project}" "${DICTATOR_EXECUTABLE}"
       COMMENT "Generating ${target} docs from ${arg_PROJECT}"
       VERBATIM)

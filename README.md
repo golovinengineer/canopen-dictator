@@ -323,18 +323,24 @@ complete paths with `Tab` and expand `~`.
 ## Command line
 
 ```
-dictator export PROJECT [--c FILE.c] [--canopennode FILE.c] [--od FILE.od] [--eds FILE.eds] [--md FILE.md] [--prefix NAME] [--strict]
-dictator check PROJECT [--strict]
-dictator import FILE.xdd|FILE.eds|FILE.od OUT.objdict
+dictator export PROJECT [--format FORMAT] [--c FILE.c] [--stack STACK] [--canopennode FILE.c] [--od FILE.od] [--eds FILE.eds] [--md FILE.md] [--prefix NAME] [--strict]
+dictator check PROJECT [--format FORMAT] [--strict]
+dictator import FILE.xdd|FILE.eds|FILE.od OUT.objdict [--format FORMAT]
 dictator canopennode-defaults PROJECT
 dictator cmake install | uninstall | dir
 dictator --help
 dictator --version
 ```
 
-`export` writes every requested file in one run, and `--c` (CanFestival)
-and `--canopennode` (CANopenNode v4) write the matching `.h` next to the
-`.c`. `--prefix` names the C symbols of that export: it replaces the
+`export` writes every requested file in one run, and `--c` and
+`--canopennode` (CANopenNode v4) write the matching `.h` next to the
+`.c`. `--stack` is the stack `--c` generates for: `co_stack` (the
+default), the CanFestival fork Dictator's CanFestival C is written for, or
+`canopennode`, the same as `--canopennode`; `canfestival`, current upstream
+CanFestival, isn't supported yet. `--format` (`toml` for a `.objdict`
+project, `xdd` for `.xdd`/`.xdc`/`.xpd`, `od` or `eds`) says what the input
+file is, for `export`, `check` and `import`; without it the file extension
+decides, and anything not listed opens as a project. `--prefix` names the C symbols of that export: it replaces the
 project's `node_name`, so the CanFestival names become `NAME_Data`, … (and
 the `.od` gets that node name), and it is the CANopenNode object dictionary
 name, so `NAME_RAM`, `NAME_ENTRY_H1000`, … (`OD_RAM`, … without
@@ -457,12 +463,11 @@ dictionary as part of the firmware build, so only the project file is
 committed:
 
 ```cmake
-find_package(Dictator 0.2 REQUIRED)  # or include(path/to/Dictator.cmake)
+find_package(Dictator 0.5 REQUIRED)  # or include(path/to/Dictator.cmake)
 dictator_add_object_dictionary(od
     PROJECT  ${CMAKE_CURRENT_SOURCE_DIR}/device.objdict  # or .xdd / .eds / .od
-    STACK    canfestival
-    NAME     ObjDict           # ObjDict.c / ObjDict.h
-    LINK     canfestival       # your target that provides the co_stack headers
+    STACK    co_stack          # or canopennode
+    LINK     canfestival       # your target that provides the stack's headers
     EDS      device.eds        # optional, built by `od_docs`
     MARKDOWN device.md)        # optional, built by `od_docs`
 target_link_libraries(firmware PRIVATE od)
@@ -473,21 +478,33 @@ target_link_libraries(firmware PRIVATE od)
 regenerated only when the project file or the `dictator` binary changes,
 always with `--strict`. `EDS` and `MARKDOWN` paths are relative to the current
 build directory; `cmake --build build --target od_docs` writes them.
+`FORMAT toml|xdd|od|eds` (`--format`) says what `PROJECT` is when its
+extension doesn't.
 
-`PREFIX <name>` replaces the project's `node_name` as the C name prefix
-(`--prefix`). Two nodes in one firmware can share a project; the node id is
-set at run time with `setNodeId`, so nothing else differs:
+`STACK` is required: `co_stack` (`--c`) or `canopennode` (`--canopennode`).
+`STACK canfestival` meant co_stack up to Dictator 0.4; it now stops the
+configure step and asks for `STACK co_stack`, since current upstream
+CanFestival is a different stack, not supported yet. `NAME` is the file name,
+`ObjDict` by default, or `OD` for `canopennode`, the name CANopenNode's
+`CANopen.c` includes. For `canopennode`, `LINK` your target that provides
+CANopenNode's headers and your `CO_driver_target.h`: `OD.c` needs them.
+
+`PREFIX <name>` is the C name prefix (`--prefix`): it replaces the project's
+`node_name` for `co_stack`, and is the object dictionary name (`OD` by
+default) for `canopennode`. Two nodes in one firmware can share a project; the
+node id is set at run time with `setNodeId`, so nothing else differs:
 
 ```cmake
-dictator_add_object_dictionary(node_a PROJECT device.objdict STACK canfestival
+dictator_add_object_dictionary(node_a PROJECT device.objdict STACK co_stack
     NAME NodeA PREFIX NodeA LINK canfestival)   # NodeA.h, NodeA_Data
-dictator_add_object_dictionary(node_b PROJECT device.objdict STACK canfestival
+dictator_add_object_dictionary(node_b PROJECT device.objdict STACK co_stack
     NAME NodeB PREFIX NodeB LINK canfestival)   # NodeB.h, NodeB_Data
 target_link_libraries(firmware PRIVATE node_a node_b)
 ```
 
 The module runs `DICTATOR_EXECUTABLE` if set, else `dictator` from `PATH`.
-A version given to `find_package` is checked against `dictator --version`.
+A version given to `find_package` is checked against `dictator --version`;
+`STACK co_stack` and `canopennode` need 0.5 or newer.
 There are three ways to make the module available:
 
 - **`dictator cmake install`**, once per user, however Dictator was
