@@ -146,7 +146,8 @@ pub fn change_kind(obj: &mut Object, kind: ObjectKind) {
     sync_highest_sub(obj);
 }
 
-/// Set the device or CanFestival setting `key` from its text.
+/// Set the device or CanFestival setting `key` from its text. Supports
+/// `lss_slave`, `lss_master` and `dummy_N` (N = 1..7).
 pub fn apply_setting(od: &mut ObjectDictionary, key: &str, value: &str) -> Result<()> {
     fn num<T: std::str::FromStr>(value: &str, what: &str) -> Result<T> {
         value
@@ -163,6 +164,8 @@ pub fn apply_setting(od: &mut ObjectDictionary, key: &str, value: &str) -> Resul
         "product_id" => d.product_id = v,
         "description" => d.description = v,
         "file_version" => d.file_version = v,
+        "lss_slave" => d.lss_slave = value == "true",
+        "lss_master" => d.lss_master = value == "true",
         "created_by" => d.created_by = v,
         "baud_rates" => {
             d.baud_rates = value
@@ -191,6 +194,23 @@ pub fn apply_setting(od: &mut ObjectDictionary, key: &str, value: &str) -> Resul
             }
         }
         "default_string_size" => c.default_string_size = num(value, "default string size")?,
+        key if key.starts_with("dummy_") => {
+            let index: u16 = key
+                .strip_prefix("dummy_")
+                .unwrap()
+                .parse()
+                .map_err(|_| anyhow!("unknown setting {key}"))?;
+            if !(1..=7).contains(&index) {
+                bail!("PDO dummy mapping data type must be 1..=7");
+            }
+            if value == "true" {
+                d.dummy_usage.push(index);
+            } else {
+                d.dummy_usage.retain(|i| *i != index);
+            }
+            d.dummy_usage.sort_unstable();
+            d.dummy_usage.dedup();
+        }
         _ => bail!("unknown setting {key}"),
     }
     Ok(())
@@ -345,8 +365,9 @@ impl Editor {
     }
 
     /// Set a field of the selected object: `index` (hex), `name`, `kind`
-    /// (`var` / `array` / `record`), `enabled`, `callback` (`true` / `false`) or
-    /// `description`.
+    /// (`var` / `array` / `record`), `enabled` (`true` / `false`), `callback`
+    /// (`true` / `false`), `storage_group`, `count_label`, `flags_pdo`
+    /// (`true` / `false`) or `description`.
     pub fn edit_object(&mut self, key: &str, value: &str) -> Result<()> {
         match key {
             "index" => {
@@ -392,6 +413,18 @@ impl Editor {
                 o.callback = value == "true";
                 Ok(())
             })?,
+            "storage_group" => self.with_object(|o| {
+                o.storage_group = value.to_string();
+                Ok(())
+            })?,
+            "count_label" => self.with_object(|o| {
+                o.count_label = value.to_string();
+                Ok(())
+            })?,
+            "flags_pdo" => self.with_object(|o| {
+                o.flags_pdo = value == "true";
+                Ok(())
+            })?,
             "description" => self.with_object(|o| {
                 o.description = value.to_string();
                 Ok(())
@@ -403,7 +436,7 @@ impl Editor {
 
     /// Set a field of the selected subindex: `name`, `type` (CiA name such
     /// as `UNSIGNED16`), `access`, `pdo`, `default`, `min`, `max`,
-    /// `description` or `save` (`true` / `false`). A VAR's name follows the
+    /// `description`, `save` or `string_length_min`. A VAR's name follows the
     /// object's, so `name` is ignored there.
     ///
     /// A default, minimum or maximum that won't export (see
@@ -452,6 +485,16 @@ impl Editor {
                 }
                 "description" => s.description = value.to_string(),
                 "save" => s.save = value == "true",
+                "string_length_min" => {
+                    let value = value.trim();
+                    s.string_length_min = if value.is_empty() {
+                        0
+                    } else {
+                        value.parse().map_err(|_| {
+                            anyhow!("minimum string length must be an unsigned integer")
+                        })?
+                    };
+                }
                 _ => bail!("unknown subindex field {key}"),
             }
             Ok(())

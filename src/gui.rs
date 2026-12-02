@@ -217,6 +217,9 @@ impl Gui {
         );
         app.set_obj_enabled(!obj.disabled);
         app.set_obj_callback(obj.callback);
+        app.set_obj_storage_group(obj.storage_group.as_str().into());
+        app.set_obj_count_label(obj.count_label.as_str().into());
+        app.set_obj_flags_pdo(obj.flags_pdo);
         app.set_obj_description(obj.description.as_str().into());
         app.set_obj_note(object_note(index).into());
         self.subs
@@ -254,13 +257,23 @@ impl Gui {
         app.set_sub_max(s.max.as_str().into());
         app.set_sub_description(s.description.as_str().into());
         app.set_sub_save(s.save);
+        app.set_sub_string_length_min(s.string_length_min.to_string().into());
+        app.set_sub_is_string(s.data_type.is_string());
     }
 
     fn refresh_settings(&self) {
         let ed = self.editor.borrow();
-        self.app().set_device_fields(form(ed.device_fields()));
-        self.app()
-            .set_canfestival_fields(form(ed.canfestival_fields()));
+        let d = &ed.od.device;
+        let app = self.app();
+        app.set_lss_slave(d.lss_slave);
+        app.set_lss_master(d.lss_master);
+        app.set_dummy_usage(ModelRc::new(VecModel::from(
+            (1..=7u16)
+                .map(|t| d.dummy_usage.contains(&t))
+                .collect::<Vec<_>>(),
+        )));
+        app.set_device_fields(form(ed.device_fields()));
+        app.set_canfestival_fields(form(ed.canfestival_fields()));
     }
 
     fn refresh_all(&self) {
@@ -334,6 +347,14 @@ impl Gui {
         // finish typing; leaving the field puts the stored value back.
         self.editor.borrow_mut().edit_sub(key, value)?;
         self.update_sub_row();
+        if key == "type" {
+            self.app().set_sub_is_string(
+                self.editor
+                    .borrow()
+                    .selected_sub_object()
+                    .is_some_and(|s| s.data_type.is_string()),
+            );
+        }
         self.refresh_dirty();
         let problem = match key {
             "type" | "default" | "min" | "max" => self.editor.borrow().value_problem(),
