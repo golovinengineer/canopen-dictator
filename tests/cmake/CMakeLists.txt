@@ -11,6 +11,11 @@ cmake_minimum_required(VERSION 3.20...4.5)
 project(dictator_cmake_test LANGUAGES C)
 # The object dictionaries go into a shared module below.
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+# The generated code must build with warnings as errors (GCC-style drivers;
+# with cl and clang-cl, -Wall means /Wall).
+if(NOT MSVC)
+  add_compile_options(-Wall -Wextra -Werror)
+endif()
 
 # The CanFestival stack the generated C is written for (CONSTSTORE,
 # DEVICE_TYPE_SLAVE), from co_objdictgen's authors. No licence file, so fetched,

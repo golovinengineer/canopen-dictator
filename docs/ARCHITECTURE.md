@@ -70,7 +70,11 @@ Deliberate differences from the Python tool: decimal defaults with a leading
 zero are not read as octal; a negative default of a VAR below 0x2000 keeps its
 sign; a CONST sub of a mapped record gets one `const CONSTSTORE`, not two;
 the callback table of an object at 0x2000–0xBFFF carries the node name
-(`<node>_<Object>_callbacks`), so two nodes from one project link together.
+(`<node>_<Object>_callbacks`), so two nodes from one project link together;
+string and domain arrays are defined with `DICTATOR_NONSTRING` (defined at the
+top of the `.c`: `__attribute__((nonstring))` where the compiler has it, else
+empty): their text may fill the array, leaving no NUL, which `-Wextra`
+(`-Wunterminated-string-initialization`) rejects.
 
 ### XDD import
 
