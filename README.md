@@ -310,6 +310,7 @@ Press `?` in the app for this list.
 | `a` | add an object or a subindex |
 | `d` `Del` | delete the object or subindex (asks first) |
 | `s` `F2` | device and generator settings |
+| `N` | fill in CANopenNode count labels and storage groups |
 | `Ctrl-S` | save (asks for a file name the first time) |
 | `Ctrl-O` / `Ctrl-N` | open a project or import `.xdd` / `.eds` / `.od` / new project |
 | `x` | export CanFestival or CANopenNode C, `.od`, EDS or Markdown |
@@ -325,6 +326,7 @@ complete paths with `Tab` and expand `~`.
 dictator export PROJECT [--c FILE.c] [--canopennode FILE.c] [--od FILE.od] [--eds FILE.eds] [--md FILE.md] [--prefix NAME] [--strict]
 dictator check PROJECT [--strict]
 dictator import FILE.xdd|FILE.eds|FILE.od OUT.objdict
+dictator canopennode-defaults PROJECT
 dictator cmake install | uninstall | dir
 dictator --help
 dictator --version
@@ -337,9 +339,23 @@ project's `node_name`, so the CanFestival names become `NAME_Data`, … (and
 the `.od` gets that node name), and it is the CANopenNode object dictionary
 name, so `NAME_RAM`, `NAME_ENTRY_H1000`, … (`OD_RAM`, … without
 `--prefix`), for several dictionaries in one firmware (`CO_MULTIPLE_OD`).
-Importing a `.od` can give warnings about what could not be carried over;
+Importing a `.od` can give warnings about what could not be carried over,
+and `--canopennode` warns about count labels that differ from
+CANopenNode's table of them (`doc/objectDictionary.md`) and about a missing
+`NMT`, `EM`, `HB_PROD` or `EM_PROD` object, which its `CANopen.c` needs;
 with `--strict` they make `export` fail without writing anything, so a
-build stops on them. `check` loads the
+build stops on them rather than on the C compiler's `#error`.
+`canopennode-defaults` fills in, where they are empty, the count labels
+CANopenNode needs on the standard objects (`NMT` on 0x1000, `RPDO` on
+0x1400–0x15FF, …) and the storage groups of its DS301 profile
+(`PERSIST_COMM` for communication parameters), rewrites the project and
+prints what it set; values already set are kept. A project imported from a
+CanFestival `.od` or an EDS has none of them, so run it once before the
+first CANopenNode export. It takes an empty storage group as unset, though
+it also means RAM, so on a project imported from CANopenEditor's EDS or XDD
+communication objects kept in RAM would move to `PERSIST_COMM`: it is meant
+for projects not made in CANopenEditor. In the editor it is File > Fill
+In CANopenNode Defaults (`N` in the terminal UI). `check` loads the
 project as `export` does and writes nothing: it fails on values that don't
 fit their type, and with `--strict` on those warnings too. Problems specific
 to one output, such as a type CanFestival C has no equivalent for, show up

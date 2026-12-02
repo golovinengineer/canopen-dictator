@@ -123,6 +123,17 @@ from those files. Rules worth knowing:
   they come from `CO_config_t`, so set them after `<name>_INIT_CONFIG`.
 - The dictionary name (`--prefix`, default `OD`) starts every name of the
   dictionary: `OD_RAM`, `ODObjs`, `OD_ENTRY_H1000`, `OD_CNT_RPDO`, `OD_H`.
+- `defaults.rs` holds CANopenNode's count labels for the standard objects
+  (`doc/objectDictionary.md`) and the storage groups of its
+  `DS301_profile.xpd`. `canopennode-defaults` writes them into the project
+  where empty, disabled objects included, so the values show in diffs and
+  stay editable; the export warns (with `--strict`: fails) when an enabled
+  object's label differs from that table, or no enabled object has one of
+  the labels single-dictionary `CANopen.c` needs exactly once (`NMT`, `EM`,
+  `HB_PROD`, `EM_PROD`).
+  It is a check at the export, not in `check`, because the project doesn't
+  name its stack yet. `tests/cmake` compiles CANopenNode's `CANopen.c`
+  against `example.od` exported that way.
 
 Deliberate differences and gaps: the leading comment is Dictator's and
 uses the project's `created` time for both dates (no tool version, export
