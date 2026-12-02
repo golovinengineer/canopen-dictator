@@ -516,21 +516,38 @@ pub fn parse_int(s: &str) -> Option<i128> {
     Some(if neg { -v } else { v })
 }
 
+/// Whether `s` can name something in C: ASCII letters, digits and `_`,
+/// not starting with a digit, and not a C99 keyword.
+pub fn is_c_identifier(s: &str) -> bool {
+    const KEYWORDS: &str = "auto break case char const continue default do double else enum \
+        extern float for goto if inline int long register restrict return short signed sizeof \
+        static struct switch typedef union unsigned void volatile while _Bool _Complex _Imaginary";
+    s.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+        && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+        && !KEYWORDS.split_whitespace().any(|k| k == s)
+}
+
 /// Check a default, minimum or maximum written for a value of type `t`, in
 /// the forms the exporters accept: empty (unset), any text for strings and
-/// domains, a decimal number for reals, and for integers `TRUE`/`FALSE`,
-/// `$NODEID` or `$NODEID+offset`, or a decimal or `0x` hex number that fits
-/// the type.
+/// domains, a finite decimal number for reals, and for integers
+/// `TRUE`/`FALSE`, `$NODEID` or `$NODEID+offset`, or a decimal or `0x` hex
+/// number that fits the type (the offset too).
 pub fn check_value(text: &str, t: DataType) -> Result<(), String> {
     let text = text.trim();
     if text.is_empty() || t.is_string() || t == DataType::Domain {
         return Ok(());
     }
     let Some((min, max)) = t.int_range() else {
-        return text
-            .parse::<f64>()
-            .map(|_| ())
-            .map_err(|_| format!("{text:?} is not a number"));
+        let finite = if t == DataType::Real32 {
+            text.parse::<f32>().is_ok_and(f32::is_finite)
+        } else {
+            text.parse::<f64>().is_ok_and(f64::is_finite)
+        };
+        return if finite {
+            Ok(())
+        } else {
+            Err(format!("{text:?} is not a finite {}", t.cia_name()))
+        };
     };
     let upper = text.to_uppercase();
     if upper == "TRUE" || upper == "FALSE" {
@@ -538,11 +555,17 @@ pub fn check_value(text: &str, t: DataType) -> Result<(), String> {
     }
     if let Some(rest) = upper.strip_prefix("$NODEID") {
         let rest = rest.trim();
-        let ok = rest.is_empty() || rest.strip_prefix('+').and_then(parse_int).is_some();
-        return if ok {
+        if rest.is_empty() {
+            return Ok(());
+        }
+        let offset = rest
+            .strip_prefix('+')
+            .and_then(parse_int)
+            .ok_or_else(|| format!("{text:?} is not a $NODEID formula"))?;
+        return if (0..=max).contains(&offset) {
             Ok(())
         } else {
-            Err(format!("{text:?} is not a $NODEID formula"))
+            Err(format!("{text}: the offset does not fit {}", t.cia_name()))
         };
     }
     let v = parse_int(text).ok_or_else(|| format!("{text:?} is not a number"))?;
@@ -668,6 +691,7 @@ mod tests {
             ("$NODEID+0x180", DataType::U32),
             ("$nodeid + 0x180", DataType::U32),
             ("$NODEID", DataType::U8),
+            ("$NODEID+0xFF", DataType::U8),
             ("TRUE", DataType::Boolean),
             ("1", DataType::Boolean),
             ("1.5e3", DataType::Real32),
@@ -675,6 +699,16 @@ mod tests {
             ("0xFFFFFFFFFFFFFFFF", DataType::U64),
         ] {
             assert_eq!(check_value(text, t), Ok(()), "{text:?} as {t:?}");
+        }
+    }
+
+    #[test]
+    fn c_identifiers() {
+        for s in ["OD", "_x", "x1", "Int", "int8_t"] {
+            assert!(is_c_identifier(s), "{s}");
+        }
+        for s in ["", "1x", "a-b", "a b", "int", "_Bool", "région"] {
+            assert!(!is_c_identifier(s), "{s}");
         }
     }
 
@@ -720,6 +754,14 @@ mod tests {
             ("$NODEID-1", DataType::U32),
             ("$NODEID+x", DataType::U32),
             ("1,5", DataType::Real64),
+            ("nan", DataType::Real32),
+            ("inf", DataType::Real64),
+            ("-infinity", DataType::Real64),
+            ("1e400", DataType::Real64),
+            ("1e39", DataType::Real32),
+            ("$NODEID+-1", DataType::U32),
+            ("$NODEID+0x100", DataType::U8),
+            ("$NODEID+0x80", DataType::I8),
         ] {
             assert!(check_value(text, t).is_err(), "{text:?} as {t:?}");
         }
