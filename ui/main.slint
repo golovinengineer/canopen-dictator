@@ -60,6 +60,9 @@ export global App {
     in-out property <int> obj-kind;
     in-out property <bool> obj-enabled;
     in-out property <bool> obj-callback;
+    in-out property <string> obj-storage-group;
+    in-out property <string> obj-count-label;
+    in-out property <bool> obj-flags-pdo;
     in-out property <string> obj-description;
     in property <string> obj-note;
     in property <[SubRow]> subs;
@@ -76,7 +79,12 @@ export global App {
     in-out property <string> sub-max;
     in-out property <string> sub-description;
     in-out property <bool> sub-save;
+    in-out property <string> sub-string-length-min;
+    in property <bool> sub-is-string;
 
+    in-out property <bool> lss-slave;
+    in-out property <bool> lss-master;
+    in property <[bool]> dummy-usage;
     in property <[FormField]> device-fields;
     in property <[FormField]> canfestival-fields;
     in property <string> version;
@@ -583,6 +591,29 @@ component ObjectPane inherits VerticalLayout {
         }
 
         Row {
+            Field {
+                label: "Storage group";
+                LineEdit {
+                    placeholder-text: "RAM";
+                    text <=> App.obj-storage-group;
+                    edited(text) => {
+                        App.object-edited("storage_group", text);
+                    }
+                }
+            }
+
+            Field {
+                label: "Count label";
+                LineEdit {
+                    text <=> App.obj-count-label;
+                    edited(text) => {
+                        App.object-edited("count_label", text);
+                    }
+                }
+            }
+        }
+
+        Row {
             CheckBox {
                 height: Ui.control-height;
                 text: "Enabled (when off, only XDD exports it)";
@@ -598,6 +629,15 @@ component ObjectPane inherits VerticalLayout {
                 checked <=> App.obj-callback;
                 toggled => {
                     App.object-edited("callback", self.checked ? "true" : "false");
+                }
+            }
+
+            CheckBox {
+                height: Ui.control-height;
+                text: "PDO flags (CO_flagsPDO)";
+                checked <=> App.obj-flags-pdo;
+                toggled => {
+                    App.object-edited("flags_pdo", self.checked ? "true" : "false");
                 }
             }
         }
@@ -802,6 +842,16 @@ component SubInspector inherits VerticalLayout {
         checked <=> App.sub-save;
         toggled => {
             App.sub-edited("save", self.checked ? "true" : "false");
+        }
+    }
+
+    if App.sub-is-string: Field {
+        label: "Minimum string length";
+        LineEdit {
+            text <=> App.sub-string-length-min;
+            edited(text) => {
+                App.sub-edited("string_length_min", text);
+            }
         }
     }
 
@@ -1093,6 +1143,49 @@ export component MainWindow inherits Window {
 
                         FormRows {
                             fields: App.device-fields;
+                        }
+
+                        Heading {
+                            text: "CANopenNode device settings";
+                        }
+
+                        HorizontalLayout {
+                            spacing: Ui.gap;
+                            alignment: start;
+                            Text {
+                                text: "LSS";
+                                width: 180px;
+                                vertical-alignment: center;
+                            }
+                            CheckBox {
+                                text: "LSS slave";
+                                checked <=> App.lss-slave;
+                                toggled => {
+                                    App.settings-edited("lss_slave", self.checked ? "true" : "false");
+                                }
+                            }
+                            CheckBox {
+                                text: "LSS master";
+                                checked <=> App.lss-master;
+                                toggled => {
+                                    App.settings-edited("lss_master", self.checked ? "true" : "false");
+                                }
+                            }
+                        }
+
+                        HorizontalLayout {
+                            spacing: Ui.gap;
+                            alignment: start;
+                            Text {
+                                text: "PDO dummy mapping";
+                                width: 180px;
+                                vertical-alignment: center;
+                            }
+                            for on[i] in App.dummy-usage: CheckBox {
+                                text: ["BOOLEAN", "INTEGER8", "INTEGER16", "INTEGER32", "UNSIGNED8", "UNSIGNED16", "UNSIGNED32"][i];
+                                checked: on;
+                                toggled => { App.settings-edited("dummy_" + (i + 1), self.checked ? "true" : "false"); }
+                            }
                         }
 
                         Heading {

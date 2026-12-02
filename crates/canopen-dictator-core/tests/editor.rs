@@ -113,6 +113,54 @@ fn settings_round_trip() {
         .unwrap();
     assert_eq!(rates.value, "125, 250");
     assert!(e.edit_setting("nope", "1").is_err());
+    assert!(e.edit_setting("dummy_8", "true").is_err());
+    assert!(e.edit_setting("dummy_x", "true").is_err());
+}
+
+#[test]
+fn edits_canopennode_object_fields() {
+    let mut ed = fresh();
+    ed.edit_object("storage_group", "PERSIST_APP").unwrap();
+    ed.edit_object("count_label", "DEMO").unwrap();
+    ed.edit_object("flags_pdo", "true").unwrap();
+    let obj = ed.selected_object().unwrap().1;
+    assert_eq!(obj.storage_group, "PERSIST_APP");
+    assert_eq!(obj.count_label, "DEMO");
+    assert!(obj.flags_pdo);
+    assert!(ed.dirty());
+}
+
+#[test]
+fn edits_minimum_string_length() {
+    let mut ed = fresh();
+    ed.edit_sub("type", "VISIBLE_STRING").unwrap();
+    ed.edit_sub("string_length_min", "24").unwrap();
+    assert_eq!(ed.selected_sub_object().unwrap().string_length_min, 24);
+    ed.edit_sub("string_length_min", "").unwrap();
+    assert_eq!(ed.selected_sub_object().unwrap().string_length_min, 0);
+    assert!(ed.edit_sub("string_length_min", "abc").is_err());
+    assert!(ed.dirty());
+}
+
+#[test]
+fn edits_lss_settings() {
+    let mut ed = fresh();
+    ed.edit_setting("lss_slave", "true").unwrap();
+    ed.edit_setting("lss_master", "true").unwrap();
+    assert!(ed.od.device.lss_slave);
+    assert!(ed.od.device.lss_master);
+    assert!(ed.dirty());
+}
+
+#[test]
+fn dummy_usage_is_sorted_and_unique() {
+    let mut ed = fresh();
+    ed.od.device.dummy_usage = vec![2, 2, 7];
+    ed.edit_setting("dummy_4", "true").unwrap();
+    ed.edit_setting("dummy_2", "true").unwrap();
+    ed.edit_setting("dummy_7", "false").unwrap();
+    assert_eq!(ed.od.device.dummy_usage, [2, 4]);
+    assert!(ed.dirty());
 }
 
 #[test]
