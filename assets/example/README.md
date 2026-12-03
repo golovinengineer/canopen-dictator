@@ -11,6 +11,7 @@ tools produce from it. No real project data.
 | --- | --- | --- |
 | `example.xdd` | CANopenEditor v4.2.3 | the source; edit it in CANopenEditor |
 | `example.eds` | CANopenEditor | `example.xdd` |
+| `example-cia.dcf` | CANopenEditor (DCF export) | `example.xdd` |
 | `example.md` | CANopenEditor (documentation export) | `example.xdd` |
 | `OD.c`, `OD.h` | CANopenEditor (CANopenNode v4 exporter) | `example.xdd` |
 | `example.od` | CanFestival objdictedit, via `canfestival_chain.py` | `example.eds` |
@@ -28,6 +29,7 @@ with `dotnet`; the GUI export menu gives the same files):
 cd assets/example
 E() { dotnet ~/tools/CANopenEditor-v4/net8.0/EDSSharp.dll "$@"; }
 E --infile example.xdd --outfile example.eds
+E --infile example.xdd --outfile example-cia.dcf
 E --infile example.xdd --outfile OD.c --type CanOpenNodeV4
 E --infile example.xdd --outfile example.md --type DocumentationMarkup
 container exec co_stack_gen python2.7 /workdir/assets/example/canfestival_chain.py \

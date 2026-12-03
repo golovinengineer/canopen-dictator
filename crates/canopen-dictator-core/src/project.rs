@@ -177,6 +177,7 @@ pub fn to_toml(od: &ObjectDictionary) -> String {
         || !e.od.is_empty()
         || !e.dcf.is_empty()
         || !e.eds.is_empty()
+        || !e.cia_dcf.is_empty()
         || !e.md.is_empty()
         || !e.xdd.is_empty()
     {
@@ -189,6 +190,7 @@ pub fn to_toml(od: &ObjectDictionary) -> String {
             ("od", &e.od),
             ("dcf", &e.dcf),
             ("eds", &e.eds),
+            ("cia_dcf", &e.cia_dcf),
             ("md", &e.md),
             ("xdd", &e.xdd),
         ] {
@@ -397,6 +399,7 @@ pub fn from_toml(text: &str) -> Result<ObjectDictionary> {
         od: get_str(e, "od"),
         dcf: get_str(e, "dcf"),
         eds: get_str(e, "eds"),
+        cia_dcf: get_str(e, "cia_dcf"),
         md: get_str(e, "md"),
         xdd: get_str(e, "xdd"),
     };

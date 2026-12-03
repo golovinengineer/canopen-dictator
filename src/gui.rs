@@ -290,6 +290,7 @@ impl Gui {
             (io::ExportTarget::Od, &ed.od.export.od),
             (io::ExportTarget::Dcf, &ed.od.export.dcf),
             (io::ExportTarget::Eds, &ed.od.export.eds),
+            (io::ExportTarget::CiaDcf, &ed.od.export.cia_dcf),
             (io::ExportTarget::Markdown, &ed.od.export.md),
             (io::ExportTarget::Xdd, &ed.od.export.xdd),
         ]
@@ -928,6 +929,20 @@ pub fn run(initial: Option<PathBuf>) -> Result<()> {
             },
             &[],
             io::export_eds,
+        )
+    });
+    on!(on_export_cia_dcf, |g| {
+        let name = format!("{}.dcf", g.editor.borrow().project_stem());
+        g.export(
+            io::ExportTarget::CiaDcf,
+            None,
+            ExportDialog {
+                what: "DCF (CiA 306)",
+                default_name: &name,
+                ext: "dcf",
+            },
+            &[],
+            io::export_cia_dcf,
         )
     });
     on!(on_export_xdd, |g| {

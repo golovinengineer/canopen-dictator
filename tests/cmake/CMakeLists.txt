@@ -43,6 +43,7 @@ dictator_add_object_dictionary(od
   STACK    co_stack
   LINK     canfestival
   EDS      example.eds
+  CIA_DCF  example-cia.dcf
   XDD      example.xdd
   MARKDOWN example.md)
 
