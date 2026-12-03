@@ -19,6 +19,7 @@ tools produce from it. No real project data.
 | `ObjDict.c`, `ObjDict.h` | CanFestival gen_cfile, via `canfestival_chain.py` | `example.od` |
 | `upstream/ObjDict.c`, `upstream/ObjDict.h` | upstream CanFestival gen_cfile, via `canfestival_upstream_chain.py` | `example.eds` |
 | `example.objdict` | Dictator | `example.xdd` plus the CanFestival settings below |
+| `docs/example.md`, the block at the end of this file | Dictator, checked by CI and a test | `example.objdict` |
 
 ## Regenerating
 
@@ -48,7 +49,11 @@ reference for `--stack canfestival`.
 
 Then re-import `example.objdict` with Dictator and set the CanFestival
 settings again (the test `checked_in_sample_project_matches_xdd` says
-which).
+which), and update the docs:
+
+```sh
+dictator export assets/example/example.objdict --md assets/example/docs/example.md --readme assets/example/README.md
+```
 
 ## What it covers
 
@@ -85,3 +90,9 @@ to `01 02 03 04` because CanFestival's EDS parser reads CANopenEditor's
   that index also has per-subindex parameters.
 - gen_cfile writes negative numbers as `0x-64` (not valid C) and a doubled
   `const CONSTSTORE`; the tests undo both in the reference before comparing.
+
+<!-- dictator:begin example.objdict -->
+## Object dictionary
+
+**Example Device** by Example Vendor: 60 objects. See [docs/example.md](docs/example.md).
+<!-- dictator:end example.objdict -->

@@ -9,6 +9,21 @@ inputs:
       own source.
     required: false
     default: ""
+  project:
+    description: >-
+      Project file whose committed docs to check, with docs (and readme): the
+      job fails if `dictator export <project> --md <docs> --readme <readme>`
+      would change them (--readme only if readme is set).
+    required: false
+    default: ""
+  docs:
+    description: Committed Markdown docs of project (--md)
+    required: false
+    default: ""
+  readme:
+    description: Markdown file with the project's committed block (--readme)
+    required: false
+    default: ""
 runs:
   using: composite
   steps:
@@ -74,3 +89,22 @@ runs:
         fi
     - shell: bash
       run: dictator cmake install
+    - if: inputs.project != '' || inputs.docs != '' || inputs.readme != ''
+      shell: bash
+      env:
+        PROJECT: ${{ inputs.project }}
+        DOCS: ${{ inputs.docs }}
+        README: ${{ inputs.readme }}
+      run: |
+        if [[ -z "$PROJECT" || -z "$DOCS" ]]; then
+          echo "::error::the docs check needs both the project and docs inputs"
+          exit 1
+        fi
+        args=(--md "$DOCS")
+        if [[ -n "$README" ]]; then
+          args+=(--readme "$README")
+        fi
+        if ! dictator export "$PROJECT" "${args[@]}" --check; then
+          echo "::error::$DOCS${README:+ or $README} out of date: run \`dictator export $PROJECT ${args[*]}\` (or \`cmake --build build --target <target>_update_docs\`) and commit the result"
+          exit 1
+        fi

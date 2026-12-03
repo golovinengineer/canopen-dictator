@@ -215,8 +215,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      # The runner's preinstalled Rust builds it, as for users of the action.
+      # The runner's preinstalled Rust builds it, as for users of the action;
+      # then it checks the committed example docs.
       - uses: ./
+        with:
+          project: assets/example/example.objdict
+          docs: assets/example/docs/example.md
+          readme: assets/example/README.md
       - name: Check
         run: dictator check assets/example/example.od --strict
       - name: Export twice, same bytes

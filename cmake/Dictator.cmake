@@ -18,7 +18,11 @@
 #       [EDS     <file>]         # these four are built by <target>_docs;
 #       [CIA_DCF <file>]         # relative paths are in the current build
 #       [XDD     <file>]         # directory
-#       [MARKDOWN <file>])
+#       [MARKDOWN <file>]
+#       [DOCS    <file>]         # committed Markdown docs and README block,
+#       [README  <file>])        # updated by <target>_update_docs (never part
+#                                # of ALL); relative paths are in the current
+#                                # source directory; README needs DOCS
 #
 # The tool is DICTATOR_EXECUTABLE if set, else `dictator` on PATH.
 
@@ -27,12 +31,15 @@ include_guard(GLOBAL)
 find_program(DICTATOR_EXECUTABLE dictator)
 
 function(dictator_add_object_dictionary target)
-  cmake_parse_arguments(PARSE_ARGV 1 arg "" "PROJECT;FORMAT;STACK;NAME;PREFIX;EDS;CIA_DCF;XDD;MARKDOWN" "LINK")
+  cmake_parse_arguments(PARSE_ARGV 1 arg "" "PROJECT;FORMAT;STACK;NAME;PREFIX;EDS;CIA_DCF;XDD;MARKDOWN;DOCS;README" "LINK")
   if(arg_UNPARSED_ARGUMENTS)
     message(FATAL_ERROR "dictator_add_object_dictionary: unknown arguments ${arg_UNPARSED_ARGUMENTS}")
   endif()
   if(NOT arg_PROJECT)
     message(FATAL_ERROR "dictator_add_object_dictionary: PROJECT is required")
+  endif()
+  if(arg_README AND NOT arg_DOCS)
+    message(FATAL_ERROR "dictator_add_object_dictionary: README needs DOCS")
   endif()
   get_filename_component(project "${arg_PROJECT}" ABSOLUTE)
   set(stack "${arg_STACK}")
@@ -109,5 +116,18 @@ function(dictator_add_object_dictionary target)
       COMMENT "Generating ${target} docs from ${arg_PROJECT}"
       VERBATIM)
     add_custom_target(${target}_docs DEPENDS ${docs})
+  endif()
+
+  if(arg_DOCS)
+    get_filename_component(docs_file "${arg_DOCS}" ABSOLUTE)
+    set(readme)
+    if(arg_README)
+      get_filename_component(readme_file "${arg_README}" ABSOLUTE)
+      set(readme --readme "${readme_file}")
+    endif()
+    add_custom_target(${target}_update_docs
+      COMMAND "${DICTATOR_EXECUTABLE}" export "${project}" ${format} --md "${docs_file}" ${readme} --strict
+      COMMENT "Updating ${arg_DOCS} from ${arg_PROJECT}"
+      VERBATIM)
   endif()
 endfunction()

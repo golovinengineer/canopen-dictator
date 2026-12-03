@@ -2,6 +2,7 @@
 
 //! File-level operations shared by the GUI, the terminal UI and the command line.
 
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow, bail};
@@ -248,8 +249,32 @@ pub fn create_parent(path: &Path) -> Result<()> {
     Ok(())
 }
 
+thread_local! {
+    /// Set by [`check_writes`]: the files whose content would change.
+    static STALE: RefCell<Option<Vec<PathBuf>>> = const { RefCell::new(None) };
+}
+
+/// Run `exports` writing nothing, and return the files they would change
+/// (a missing file counts as changed).
+pub fn check_writes(exports: impl FnOnce() -> Result<()>) -> Result<Vec<PathBuf>> {
+    STALE.set(Some(Vec::new()));
+    let result = exports();
+    let stale = STALE.take().unwrap_or_default();
+    result.map(|()| stale)
+}
+
 /// Write an export, creating missing parent directories.
 fn write(path: &Path, text: String) -> Result<()> {
+    let checked = STALE.with_borrow_mut(|stale| {
+        stale.as_mut().map(|stale| {
+            if std::fs::read(path).ok().as_deref() != Some(text.as_bytes()) {
+                stale.push(path.to_path_buf());
+            }
+        })
+    });
+    if checked.is_some() {
+        return Ok(());
+    }
     create_parent(path)?;
     std::fs::write(path, text).with_context(|| format!("writing {}", path.display()))
 }
@@ -313,6 +338,89 @@ pub fn export_xdd(od: &ObjectDictionary, path: &Path) -> Result<()> {
 pub fn export_markdown(od: &ObjectDictionary, path: &Path, project_file: &str) -> Result<()> {
     check_values(od)?;
     write(path, export::markdown::generate(od, project_file))
+}
+
+/// Put a summary of the project linking to the Markdown page `md` into
+/// `readme`, between `<!-- dictator:begin <project_file> -->` and the
+/// matching end marker: replacing what is there, else appended at the end.
+pub fn export_readme(
+    od: &ObjectDictionary,
+    readme: &Path,
+    md: &Path,
+    project_file: &str,
+) -> Result<()> {
+    let old = match std::fs::read_to_string(readme) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        old => old.with_context(|| format!("reading {}", readme.display()))?,
+    };
+    let nl = if old.contains("\r\n") { "\r\n" } else { "\n" };
+    let d = &od.device;
+    let product = if d.product_name.is_empty() {
+        Path::new(project_file)
+            .file_stem()
+            .map_or(project_file.into(), |s| s.to_string_lossy())
+    } else {
+        d.product_name.as_str().into()
+    };
+    let vendor = if d.vendor_name.is_empty() {
+        String::new()
+    } else {
+        format!(" by {}", d.vendor_name)
+    };
+    // The objects the Markdown page lists.
+    let count = od.enabled().filter(|(i, _)| *i >= 0x1000).count();
+    // Absolute and without `..`, so the two paths can be compared.
+    let norm = |p: &Path| -> Result<Vec<String>> {
+        let mut v = Vec::new();
+        for c in std::path::absolute(p)?.components() {
+            match c {
+                std::path::Component::ParentDir => drop(v.pop()),
+                std::path::Component::CurDir => {}
+                c => v.push(c.as_os_str().to_string_lossy().into_owned()),
+            }
+        }
+        Ok(v)
+    };
+    let mut dir = norm(readme)?;
+    dir.pop();
+    let md = norm(md)?;
+    let common = dir.iter().zip(&md).take_while(|(a, b)| a == b).count();
+    let link = vec![".."; dir.len() - common]
+        .into_iter()
+        .chain(md[common..].iter().map(String::as_str))
+        .collect::<Vec<_>>()
+        .join("/");
+    let link = if link.contains([' ', '(', ')']) {
+        format!("<{link}>")
+    } else {
+        link
+    };
+    let begin = format!("<!-- dictator:begin {project_file} -->");
+    let end = format!("<!-- dictator:end {project_file} -->");
+    let block = format!(
+        "{begin}{nl}## Object dictionary{nl}{nl}**{product}**{vendor}: {count} objects. See [{link}]({link}).{nl}{end}"
+    );
+    // Markers count only on a line of their own, so a README may quote them.
+    let find = |marker: &str, from: usize| {
+        old[from..]
+            .match_indices(marker)
+            .map(|(i, _)| from + i)
+            .find(|&i| {
+                let rest = &old[i + marker.len()..];
+                (i == 0 || old[..i].ends_with('\n'))
+                    && (rest.is_empty() || rest.starts_with(['\r', '\n']))
+            })
+    };
+    let text = match find(&begin, 0) {
+        Some(b) => {
+            let e = find(&end, b)
+                .with_context(|| format!("{}: {begin} without {end}", readme.display()))?;
+            format!("{}{block}{}", &old[..b], &old[e + end.len()..])
+        }
+        None if old.trim().is_empty() => format!("{block}{nl}"),
+        None => format!("{}{nl}{nl}{block}{nl}", old.trim_end_matches(['\r', '\n'])),
+    };
+    write(readme, text)
 }
 
 /// The status line after opening or importing `count` objects from `path`.
