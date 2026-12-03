@@ -1,6 +1,6 @@
 [package]
 name = "canopen-dictator-canfestival"
-description = "CanFestival-compatible C code generator and .od import/export (port of CanFestival objdictgen)"
+description = "CanFestival-compatible C code generator and .od/.dcf import/export (port of CanFestival objdictgen)"
 license = "LGPL-2.1-or-later"
 version.workspace = true
 edition.workspace = true
@@ -12,3 +12,4 @@ keywords = ["canopen", "can", "object-dictionary", "eds"]
 anyhow.workspace = true
 canopen-dictator-core.workspace = true
 roxmltree.workspace = true
+serde_json.workspace = true

@@ -14,7 +14,7 @@
 // or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public
 // License for more details.
 
-//! CanFestival-compatible C code generation and `.od` project import.
+//! CanFestival-compatible C code generation and `.od`/`.dcf` project I/O.
 //!
 //! This is a port of CanFestival's `objdictgen` (`node.py`, `eds_utils.py`,
 //! `gen_cfile.py`; LGPL-2.1-or-later, E. Tisserant, F. Dupin, L. Bessard),
@@ -26,6 +26,7 @@
 //! This crate stays under the LGPL because it is derived from that code; the
 //! rest of Dictator is MIT OR Apache-2.0.
 
+pub mod dcf;
 pub mod ds301;
 pub mod gen_c;
 pub mod node;

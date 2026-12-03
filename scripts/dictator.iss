@@ -52,6 +52,7 @@ Root: HKA; Subkey: "Software\Classes\Dictator.Project\DefaultIcon"; ValueType: s
 Root: HKA; Subkey: "Software\Classes\Dictator.Project\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\dictatorw.exe"" ""%1"""
 ; The files Dictator imports only get it in Open With.
 Root: HKA; Subkey: "Software\Classes\.od\OpenWithProgids"; ValueType: string; ValueName: "Dictator.Project"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty
+Root: HKA; Subkey: "Software\Classes\.dcf\OpenWithProgids"; ValueType: string; ValueName: "Dictator.Project"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty
 Root: HKA; Subkey: "Software\Classes\.xdd\OpenWithProgids"; ValueType: string; ValueName: "Dictator.Project"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty
 Root: HKA; Subkey: "Software\Classes\.xdc\OpenWithProgids"; ValueType: string; ValueName: "Dictator.Project"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty
 Root: HKA; Subkey: "Software\Classes\.eds\OpenWithProgids"; ValueType: string; ValueName: "Dictator.Project"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty

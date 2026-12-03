@@ -45,7 +45,7 @@ Dictator aims to be one editor for all of them:
   code targets Linux and Windows. The command line needs neither front end,
   so it runs on any CI runner or headless box.
 - **Many formats in, many out.** Bring in a CANopenEditor XDD, an EDS or a
-  CanFestival `.od`. From one project, generate EDS for integrators,
+  CanFestival `.od` or `.dcf`. From one project, generate EDS for integrators,
   Markdown docs, an XDD to take back to CANopenEditor, and the C object
   dictionary for your stack.
 - **C library for your stack.** CanFestival-family C is done: Dictator
@@ -78,6 +78,7 @@ Dictator aims to be one editor for all of them:
 | `*.objdict` (Dictator project) | ✓ | ✓ | the native format, TOML; `*.objdict.toml` opens too |
 | CANopenEditor XDD (4.x) | ✓ | ✓ | CANopenEditor's layout; disabled objects kept |
 | CanFestival `.od` | ✓ | ✓ | opens in CanFestival 3.x `objdictedit` |
+| CanFestival `.dcf` | ✓ | ✓ | opens in current upstream CanFestival `objdictedit` |
 | CanFestival C (`.c` + `.h`) | | ✓ | for co_stack; token-identical to `gen_cfile` |
 | CANopenNode v4 C (`OD.c` + `OD.h`) | | ✓ | token-identical to CANopenEditor's |
 | EDS | ✓ | ✓ | CANopenEditor's layout |
@@ -144,7 +145,7 @@ users if you choose so, and adds Dictator to the Start menu. Two options,
 both on by default: add Dictator to `PATH`, so the `dictator` command works
 in a new terminal, and register the CMake package (`dictator cmake install`).
 It opens `.objdict` projects on a double click and shows up in Open With for
-`.od`, `.xdd`, `.xdc` and `.eds` files. Running a newer installer upgrades in
+`.od`, `.dcf`, `.xdd`, `.xdc` and `.eds` files. Running a newer installer upgrades in
 place; uninstall it from Settings → Apps.
 
 Or take `Dictator-<version>-windows-x64.zip` and run it from any folder:
@@ -195,7 +196,7 @@ sudo apt install ./dictator_<version>_amd64.deb
 
 That installs `dictator` (the window, the terminal UI and the command line)
 and puts Dictator in the app menu. It opens `.objdict` projects on a double
-click and shows up in Open With for `.od`, `.xdd`, `.xdc` and `.eds` files.
+click and shows up in Open With for `.od`, `.dcf`, `.xdd`, `.xdc` and `.eds` files.
 It also installs the CMake package system-wide, so `find_package(Dictator)`
 works without `dictator cmake install`.
 
@@ -268,7 +269,7 @@ dictator export MyDevice.objdict \
     --c src/ObjDict.c --eds MyDevice.eds --md docs/MyDevice.md
 ```
 
-You can also open an `.xdd`, `.eds` or `.od` directly in the editor. Saving
+You can also open an `.xdd`, `.eds`, `.od` or `.dcf` directly in the editor. Saving
 then asks for a new `.objdict` name next to it.
 
 ## Window or terminal
@@ -310,8 +311,8 @@ Press `?` in the app for this list.
 | `s` `F2` | device and generator settings |
 | `N` | fill in CANopenNode count labels and storage groups |
 | `Ctrl-S` | save (asks for a file name the first time) |
-| `Ctrl-O` / `Ctrl-N` | open a project or import `.xdd` / `.eds` / `.od` / new project |
-| `x` | export CanFestival or CANopenNode C, `.od`, EDS, XDD or Markdown |
+| `Ctrl-O` / `Ctrl-N` | open a project or import `.xdd` / `.eds` / `.od` / `.dcf` / new project |
+| `x` | export CanFestival or CANopenNode C, `.od`, `.dcf`, EDS, XDD or Markdown |
 | `q` `Ctrl-C` | quit (asks about unsaved changes) |
 
 Text fields take readline keys: `Ctrl-A`/`Ctrl-E` to jump to the start or
@@ -321,9 +322,9 @@ complete paths with `Tab` and expand `~`.
 ## Command line
 
 ```
-dictator export PROJECT [--format FORMAT] [--c FILE.c] [--stack STACK] [--canopennode FILE.c] [--od FILE.od] [--eds FILE.eds] [--xdd FILE.xdd] [--md FILE.md] [--prefix NAME] [--strict]
+dictator export PROJECT [--format FORMAT] [--c FILE.c] [--stack STACK] [--canopennode FILE.c] [--od FILE.od] [--dcf FILE.dcf] [--eds FILE.eds] [--xdd FILE.xdd] [--md FILE.md] [--prefix NAME] [--strict]
 dictator check PROJECT [--format FORMAT] [--strict]
-dictator import FILE.xdd|FILE.eds|FILE.od OUT.objdict [--format FORMAT]
+dictator import FILE.xdd|FILE.eds|FILE.od|FILE.dcf OUT.objdict [--format FORMAT]
 dictator canopennode-defaults PROJECT
 dictator cmake install | uninstall | dir
 dictator --help
@@ -340,14 +341,15 @@ in it); it warns about a DOMAIN's default, which the XDD doesn't keep, and
 an OCTET_STRING without a default, which reads back as a DOMAIN. `--stack` is the stack `--c` generates for: the project's `[export]` stack, else `co_stack`, the CanFestival fork Dictator's CanFestival C is written for, or
 `canopennode`, the same as `--canopennode`; `canfestival`, current upstream
 CanFestival, isn't supported yet. `--format` (`toml` for a `.objdict`
-project, `xdd` for `.xdd`/`.xdc`/`.xpd`, `od` or `eds`) says what the input
+project, `xdd` for `.xdd`/`.xdc`/`.xpd`, `od`, `dcf` or `eds`) says what the input
 file is, for `export`, `check` and `import`; without it the file extension
 decides, and anything not listed opens as a project. `--prefix` names the C symbols of that export: it replaces the
 project's `node_name`, so the CanFestival names become `NAME_Data`, … (and
-the `.od` gets that node name), and it is the CANopenNode object dictionary
+the `.od`/`.dcf` gets that node name), and it is the CANopenNode object dictionary
 name, so `NAME_RAM`, `NAME_ENTRY_H1000`, … (`OD_RAM`, … without
 `--prefix`), for several dictionaries in one firmware (`CO_MULTIPLE_OD`).
-Importing a `.od` can give warnings about what could not be carried over,
+The `.dcf` files are read by the CanFestival importer, which is stricter than the EDS importer: SubNumber is required and CompactSubObj is unsupported.
+Importing a `.od` or `.dcf` can give warnings about what could not be carried over,
 and `--canopennode` warns about count labels that differ from
 CANopenNode's table of them (`doc/objectDictionary.md`) and about a missing
 `NMT`, `EM`, `HB_PROD` or `EM_PROD` object, which its `CANopen.c` needs;
@@ -358,7 +360,7 @@ CANopenNode needs on the standard objects (`NMT` on 0x1000, `RPDO` on
 0x1400–0x15FF, …) and the storage groups of its DS301 profile
 (`PERSIST_COMM` for communication parameters), rewrites the project and
 prints what it set; values already set are kept. A project imported from a
-CanFestival `.od` or an EDS has none of them, so run it once before the
+CanFestival `.od`/`.dcf` or an EDS has none of them, so run it once before the
 first CANopenNode export. It takes an empty storage group as unset, though
 it also means RAM, so on a project imported from CANopenEditor's EDS or XDD
 communication objects kept in RAM would move to `PERSIST_COMM`: it is meant
@@ -467,7 +469,7 @@ committed:
 ```cmake
 find_package(Dictator 0.5 REQUIRED)  # or include(path/to/Dictator.cmake)
 dictator_add_object_dictionary(od
-    PROJECT  ${CMAKE_CURRENT_SOURCE_DIR}/device.objdict  # or .xdd / .eds / .od
+    PROJECT  ${CMAKE_CURRENT_SOURCE_DIR}/device.objdict  # or .xdd / .eds / .od / .dcf
     STACK    co_stack          # or canopennode
     LINK     canfestival       # your target that provides the stack's headers
     EDS      device.eds        # optional, built by `od_docs`
@@ -636,7 +638,7 @@ cargo run -- --gui path/to/project    # the window (a plain `cargo run` in a ter
 | `canopen-dictator` (repository root) | GUI, terminal UI and command line (the `dictator` binary) | MIT OR Apache-2.0 |
 | `crates/canopen-dictator-core` | model, project file, editing session, EDS import, EDS and Markdown export | MIT OR Apache-2.0 |
 | `crates/canopen-dictator-canopennode` | CANopenNode and CANopenEditor formats: XDD import and export, CANopenNode v4 `OD.c`/`OD.h` | MIT OR Apache-2.0 |
-| `crates/canopen-dictator-canfestival` | CanFestival C generator, `.od` import and export, a port of CanFestival `objdictgen` | LGPL-2.1-or-later |
+| `crates/canopen-dictator-canfestival` | CanFestival C generator, `.od`/`.dcf` import and export, a port of CanFestival `objdictgen` | LGPL-2.1-or-later |
 
 Both front ends drive the same editing session
 (`canopen_dictator_core::editor::Editor`). New editing behaviour belongs there, so
@@ -682,4 +684,4 @@ The GUI uses [Slint](https://slint.dev) under the Slint Royalty-free License
 condition.
 
 The authors of Dictator place no licence conditions on the files you
-generate with it (C, `.od`, EDS, XDD, Markdown).
+generate with it (C, `.od`, `.dcf`, EDS, XDD, Markdown).

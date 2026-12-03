@@ -26,31 +26,31 @@ dictator - CANopen object dictionary editor
 Usage:
   dictator [--gui | --tui] [PROJECT]
       Open the editor, optionally loading a .objdict project, or
-      importing a CANopenEditor .xdd, an .eds or a CanFestival .od.
+      importing a CANopenEditor .xdd, an .eds or a CanFestival .od/.dcf.
       Started from a terminal it runs in the terminal; otherwise, or with
       --gui, it opens a window. --tui forces the terminal UI. The
       DICTATOR_UI environment variable (gui or tui) sets the default.
 
   dictator export PROJECT [--format FORMAT] [--c FILE.c] [--stack STACK]
-                 [--canopennode FILE.c] [--od FILE.od] [--eds FILE.eds]
+                 [--canopennode FILE.c] [--od FILE.od] [--dcf FILE.dcf] [--eds FILE.eds]
                  [--xdd FILE.xdd] [--md FILE.md] [--prefix NAME] [--strict]
-      Generate C for a CANopen stack (+ .h next to it), a CanFestival .od
+      Generate C for a CANopen stack (+ .h next to it), a CanFestival .od/.dcf
       project, EDS, a CANopenEditor XDD (disabled objects kept, marked) and
       Markdown docs. With no output option, use the project's stored export
       targets, relative to the project. --stack is the stack --c generates for: the
       project's [export] stack, else co_stack (the CanFestival fork), or canopennode (CANopenNode v4), as
       --canopennode). --format is the project's format:
-      toml (.objdict), xdd (.xdd/.xdc/.xpd), od or eds; by default it comes
+      toml (.objdict), xdd (.xdd/.xdc/.xpd), od, dcf or eds; by default it comes
       from the file extension, anything else being toml. --prefix names the
       C symbols for this export: it replaces the project's CanFestival node
-      name (NAME_Data, ..., and the .od node name) and is the CANopenNode
+      name (NAME_Data, ..., and the .od/.dcf node name) and is the CANopenNode
       object dictionary name (NAME_RAM, NAME_ENTRY_H1000, ...; OD without
       --prefix). --canopennode warns about count labels that differ from
       CANopenNode's doc/objectDictionary.md and about a missing NMT, EM,
       HB_PROD or EM_PROD object, which its CANopen.c needs. --xdd warns
       about a DOMAIN default it doesn't keep and an OCTET_STRING without a
       default, which reads back as a DOMAIN. --strict fails without writing
-      anything when importing a .od, --canopennode or --xdd gives warnings.
+      anything when importing a .od/.dcf, --canopennode or --xdd gives warnings.
 
   dictator check PROJECT [--format FORMAT] [--stack STACK] [--strict]
       Load the project as export does and write nothing: fails on values
@@ -58,8 +58,8 @@ Usage:
       With --stack canopennode it also warns as --canopennode does; other
       problems specific to one output show up only in export.
 
-  dictator import FILE.xdd|FILE.eds|FILE.od OUT.objdict [--format FORMAT]
-      Convert a CANopenEditor XDD, an EDS or a CanFestival .od into a project
+  dictator import FILE.xdd|FILE.eds|FILE.od|FILE.dcf OUT.objdict [--format FORMAT]
+      Convert a CANopenEditor XDD, an EDS or a CanFestival .od/.dcf into a project
       file; --format as for export.
 
   dictator canopennode-defaults PROJECT
@@ -94,7 +94,7 @@ fn export(args: &[String], check: bool) -> Result<()> {
     let mut it = args.iter();
     while let Some(arg) = it.next() {
         match arg.as_str() {
-            "--c" | "--canopennode" | "--od" | "--eds" | "--xdd" | "--md" if !check => {
+            "--c" | "--canopennode" | "--od" | "--dcf" | "--eds" | "--xdd" | "--md" if !check => {
                 let path = it
                     .next()
                     .ok_or_else(|| anyhow!("{arg} needs a file path"))?;
@@ -126,7 +126,7 @@ fn export(args: &[String], check: bool) -> Result<()> {
             .collect();
         if outputs.is_empty() && !check {
             bail!(
-                "export needs at least one of --c, --canopennode, --od, --eds, --xdd, --md; or set export targets in the project (GUI/TUI export)"
+                "export needs at least one of --c, --canopennode, --od, --dcf, --eds, --xdd, --md; or set export targets in the project (GUI/TUI export)"
             );
         }
     }
@@ -175,6 +175,7 @@ fn export(args: &[String], check: bool) -> Result<()> {
                 io::export_canopennode(&od, &path, prefix.as_deref().unwrap_or(DEFAULT_NAME))?
             }
             "--od" => io::export_od(&od, &path)?,
+            "--dcf" => io::export_dcf(&od, &path)?,
             "--eds" => io::export_eds(&od, &path)?,
             "--xdd" => io::export_xdd(&od, &path)?,
             _ => io::export_markdown(&od, &path, project_name)?,
@@ -194,7 +195,7 @@ fn print_warnings(warnings: Vec<String>) {
 fn format_arg(value: Option<&String>) -> Result<String> {
     value
         .cloned()
-        .ok_or_else(|| anyhow!("--format needs one of toml, xdd, od, eds"))
+        .ok_or_else(|| anyhow!("--format needs one of toml, xdd, od, dcf, eds"))
 }
 
 fn import(args: &[String]) -> Result<()> {
@@ -209,7 +210,7 @@ fn import(args: &[String]) -> Result<()> {
         }
     }
     let [input, output] = files[..] else {
-        bail!("import needs an input .xdd, .eds or .od and an output .objdict");
+        bail!("import needs an input .xdd, .eds, .od or .dcf and an output .objdict");
     };
     let (od, warnings) = io::open(Path::new(input), format.as_deref())?;
     print_warnings(warnings);

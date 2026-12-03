@@ -14,6 +14,7 @@ tools produce from it. No real project data.
 | `example.md` | CANopenEditor (documentation export) | `example.xdd` |
 | `OD.c`, `OD.h` | CANopenEditor (CANopenNode v4 exporter) | `example.xdd` |
 | `example.od` | CanFestival objdictedit, via `canfestival_chain.py` | `example.eds` |
+| `example.dcf` | upstream CanFestival objdictedit, via `canfestival_upstream_chain.py` | `example.eds` |
 | `ObjDict.c`, `ObjDict.h` | CanFestival gen_cfile, via `canfestival_chain.py` | `example.od` |
 | `example.objdict` | Dictator | `example.xdd` plus the CanFestival settings below |
 
@@ -31,7 +32,15 @@ E --infile example.xdd --outfile example.md --type DocumentationMarkup
 container exec co_stack_gen python2.7 /workdir/assets/example/canfestival_chain.py \
     /workdir/assets/example/example.eds /workdir/assets/example/example.od \
     /workdir/assets/example/ObjDict.c
+container run --rm --cpus 2 -v "$PWD/../..":/workdir -v "$CANFESTIVAL":/cf python:3-slim \
+    python3 /workdir/assets/example/canfestival_upstream_chain.py \
+    /workdir/assets/example/example.eds /workdir/assets/example/example.dcf \
+    /workdir/assets/example/upstream/ObjDict.c
 ```
+
+`CANFESTIVAL` is a checkout of `beremiz/canfestival` at
+`c41b9cc7224398cc8f5a3b853f3743b395d02222`. The command also writes the upstream
+`ObjDict.c`/`.h` (upstream gen_cfile) under `assets/example/upstream/`; not used yet.
 
 Then re-import `example.objdict` with Dictator and set the CanFestival
 settings again (the test `checked_in_sample_project_matches_xdd` says
@@ -68,5 +77,7 @@ to `01 02 03 04` because CanFestival's EDS parser reads CANopenEditor's
 - Its documentation export shows only `type=` for RPDOs, and `(len=N)` after
   string types with `CO_stringLengthMin`. Run under .NET 8 on macOS, it puts
   a narrow no-break space (U+202F) before AM/PM.
+- Upstream CanFestival's DCF writer drops the index-level 0x2102 callback when
+  that index also has per-subindex parameters.
 - gen_cfile writes negative numbers as `0x-64` (not valid C) and a doubled
   `const CONSTSTORE`; the tests undo both in the reference before comparing.

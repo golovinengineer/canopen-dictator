@@ -8,4 +8,4 @@ Icon=io.github.golovinengineer.dictator
 Terminal=false
 Categories=Development;Electronics;
 Keywords=CANopen;CAN;CanFestival;EDS;XDD;
-MimeType=application/x-dictator-project;application/x-canfestival-od;application/x-canopen-xdd;application/x-canopen-eds;
+MimeType=application/x-dictator-project;application/x-canfestival-od;application/x-canfestival-dcf;application/x-canopen-xdd;application/x-canopen-eds;

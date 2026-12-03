@@ -47,6 +47,7 @@ struct SubDef {
 struct EntryDef {
     name: String,
     structure: u8,
+    need: bool,
     incr: i128,
     nbmax: i128,
     values: Vec<SubDef>,
@@ -100,6 +101,7 @@ fn parse_mapping(py: Option<&Py>, what: &str) -> Result<Mapping> {
             EntryDef {
                 name: field("name").and_then(Py::as_str).unwrap_or("").to_string(),
                 structure: field("struct").and_then(Py::as_int).unwrap_or(0) as u8,
+                need: field("need").is_some_and(Py::truthy),
                 incr: field("incr").and_then(Py::as_int).unwrap_or(1).max(1),
                 nbmax: field("nbmax").and_then(Py::as_int).unwrap_or(0),
                 values,
@@ -203,7 +205,7 @@ fn access(a: &str, ctx: &str) -> Result<Access> {
 
 /// Text form of a stored value, in the style of the project file:
 /// unsigned integers as zero-padded hex, everything else as written.
-fn format_value(v: &Py, t: DataType, ctx: &str) -> Result<String> {
+pub(crate) fn format_value(v: &Py, t: DataType, ctx: &str) -> Result<String> {
     Ok(match v {
         Py::None => String::new(),
         Py::Bool(b) => (if *b { "1" } else { "0" }).to_string(),
@@ -256,12 +258,79 @@ pub(crate) fn eval_base_formula(s: &str, base: u32) -> Option<String> {
 
 // ---------------------------------------------------------------- import
 
+/// Resolved CanFestival mapping and DS-301 descriptions for a node.
+pub(crate) struct Lookups {
+    mappings: [Mapping; 3],
+}
+
+impl Lookups {
+    pub(crate) fn new(node: &Py) -> Result<Self> {
+        Ok(Self {
+            mappings: [
+                parse_mapping(node.attr("Profile"), "Profile")?,
+                parse_mapping(node.attr("DS302"), "DS302")?,
+                parse_mapping(node.attr("UserMapping"), "UserMapping")?,
+            ],
+        })
+    }
+
+    fn entry(&self, index: u16) -> Option<(&EntryDef, u16)> {
+        self.mappings
+            .iter()
+            .find_map(|m| find_index(index, m).map(|base| (&m[&base], base)))
+    }
+
+    pub(crate) fn name_structure_need(&self, index: u16) -> Result<(String, u8, bool)> {
+        if let Some((e, base)) = self.entry(index) {
+            let name = if e.structure & OD_IDENTICAL_INDEXES != 0 {
+                ds301::format_name(&e.name, ((index - base) as i128 / e.incr + 1) as u32, 0)
+            } else {
+                e.name.clone()
+            };
+            return Ok((name, e.structure, e.need));
+        }
+        let table = ds301::find(index).ok_or_else(|| {
+            anyhow!("object 0x{index:04X}: no definition in the file or in the DS-301 table")
+        })?;
+        Ok((
+            ds301::entry_name(table, index),
+            table.structure,
+            matches!(index, 0x1000 | 0x1001 | 0x1018),
+        ))
+    }
+
+    pub(crate) fn sub(&self, index: u16, sub: u8) -> Result<SubDesc> {
+        let ctx = format!("object 0x{index:04X} sub 0x{sub:02X}");
+        if let Some((e, base)) = self.entry(index)
+            && let Some(s) = find_sub(e, base, index, sub)
+        {
+            return Ok(SubDesc {
+                name: s.name,
+                data_type: data_type(s.ty, &ctx)?,
+                access: access(&s.access, &ctx)?,
+                pdo: s.pdo,
+            });
+        }
+        if let Some(t) = ds301::find(index)
+            && let Some(s) = ds301::sub_info(t, sub)
+        {
+            return Ok(SubDesc {
+                name: ds301::format_name(s.name, (index - t.index) as u32 + 1, sub as i64),
+                data_type: data_type(s.ty as i128, &ctx)?,
+                access: access(s.access, &ctx)?,
+                pdo: s.pdo,
+            });
+        }
+        bail!("{ctx}: no definition in the file or in the DS-301 table")
+    }
+}
+
 /// Sub-entry as resolved for one index: name, type, access, PDO flag.
-struct SubDesc {
-    name: String,
-    data_type: DataType,
-    access: Access,
-    pdo: bool,
+pub(crate) struct SubDesc {
+    pub(crate) name: String,
+    pub(crate) data_type: DataType,
+    pub(crate) access: Access,
+    pub(crate) pdo: bool,
 }
 
 /// Like [`load`], from text: `device.created` stays empty.
@@ -271,10 +340,16 @@ pub fn parse(text: &str) -> Result<Import> {
         Py::Object { class, .. } if class == "Node" => {}
         _ => bail!("not a CanFestival .od file (no node.Node object)"),
     }
-    from_node(&node)
+    let mut import = from_node(&node)?;
+    if let Some(id) = node.attr("ID").and_then(Py::as_int).filter(|id| *id != 0) {
+        import.warnings.push(format!(
+            "node id {id} in the file ignored (objdictedit resets it to 0 on open); set it in the generator settings if needed"
+        ));
+    }
+    Ok(import)
 }
 
-fn from_node(node: &Py) -> Result<Import> {
+pub(crate) fn from_node(node: &Py) -> Result<Import> {
     let mut warnings = Vec::new();
     let text = |name: &str| {
         node.attr(name)
@@ -283,16 +358,7 @@ fn from_node(node: &Py) -> Result<Import> {
             .to_string()
     };
 
-    let mappings = [
-        parse_mapping(node.attr("Profile"), "Profile")?,
-        parse_mapping(node.attr("DS302"), "DS302")?,
-        parse_mapping(node.attr("UserMapping"), "UserMapping")?,
-    ];
-    let user_entry = |index: u16| {
-        mappings
-            .iter()
-            .find_map(|m| find_index(index, m).map(|base| (base, &m[&base])))
-    };
+    let lookups = Lookups::new(node)?;
     let params = node
         .attr("ParamsDictionary")
         .cloned()
@@ -311,11 +377,6 @@ fn from_node(node: &Py) -> Result<Import> {
     };
     if let Some(size) = node.attr("DefaultStringSize").and_then(Py::as_int) {
         od.canfestival.default_string_size = size as u32;
-    }
-    if let Some(id) = node.attr("ID").and_then(Py::as_int).filter(|id| *id != 0) {
-        warnings.push(format!(
-            "node id {id} in the file ignored (objdictedit resets it to 0 on open); set it in the generator settings if needed"
-        ));
     }
 
     let Some(Py::Dict(dictionary)) = node.attr("Dictionary") else {
@@ -337,46 +398,8 @@ fn from_node(node: &Py) -> Result<Import> {
 
     for (index, value) in entries {
         let ctx = format!("object 0x{index:04X}");
-        let user = user_entry(index);
         let table = ds301::find(index);
-        let (name, structure) = match (user, table) {
-            (Some((base, e)), _) => {
-                let name = if e.structure & OD_IDENTICAL_INDEXES != 0 {
-                    ds301::format_name(&e.name, ((index - base) as i128 / e.incr + 1) as u32, 0)
-                } else {
-                    e.name.clone()
-                };
-                (name, e.structure)
-            }
-            (None, Some(t)) => (ds301::entry_name(t, index), t.structure),
-            (None, None) => bail!("{ctx}: no definition in the file or in the DS-301 table"),
-        };
-
-        let describe = |sub: u8| -> Result<SubDesc> {
-            let sctx = format!("{ctx} sub 0x{sub:02X}");
-            if let Some((base, e)) = user
-                && let Some(s) = find_sub(e, base, index, sub)
-            {
-                return Ok(SubDesc {
-                    name: s.name,
-                    data_type: data_type(s.ty, &sctx)?,
-                    access: access(&s.access, &sctx)?,
-                    pdo: s.pdo,
-                });
-            }
-            if let Some(t) = table
-                && let Some(s) = ds301::sub_info(t, sub)
-            {
-                let pdo_number = (index - t.index) as u32;
-                return Ok(SubDesc {
-                    name: ds301::format_name(s.name, pdo_number + 1, sub as i64),
-                    data_type: data_type(s.ty as i128, &sctx)?,
-                    access: access(s.access, &sctx)?,
-                    pdo: s.pdo,
-                });
-            }
-            bail!("{sctx}: no definition in the file or in the DS-301 table")
-        };
+        let (name, structure, _) = lookups.name_structure_need(index)?;
 
         let index_params = params.get(&Py::Int(index as i128));
         let flag =
@@ -398,7 +421,7 @@ fn from_node(node: &Py) -> Result<Import> {
         };
 
         let make_sub = |sub: u8, v: &Py| -> Result<SubObject> {
-            let d = describe(sub)?;
+            let d = lookups.sub(index, sub)?;
             let sctx = format!("{ctx} sub 0x{sub:02X}");
             let mut s = SubObject::new(sub, &d.name, d.data_type, d.access);
             s.pdo = if d.pdo {

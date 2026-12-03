@@ -30,9 +30,9 @@ pub fn load(path: &Path) -> Result<ObjectDictionary> {
 
 /// Keys of one `[section]`, lowercase. CANopenEditor stores data in comment
 /// lines (`;StorageLocation=RAM`), so those are kept, `;` included.
-type Section = HashMap<String, String>;
+pub type Section = HashMap<String, String>;
 
-fn sections(text: &str) -> HashMap<String, Section> {
+pub fn sections(text: &str) -> HashMap<String, Section> {
     let mut all: Vec<(String, Section)> = Vec::new();
     for line in text.lines().map(str::trim) {
         let header = line.split_once(';').map_or(line, |(h, _)| h).trim_end();
@@ -54,7 +54,7 @@ fn octal(s: &str) -> Option<i128> {
 }
 
 /// An integer key: `0x` hex, octal or decimal.
-fn num(s: &Section, key: &str) -> Option<i128> {
+pub fn num(s: &Section, key: &str) -> Option<i128> {
     let v = s.get(key)?.as_str();
     octal(v).or_else(|| parse_int(v))
 }
@@ -64,7 +64,7 @@ fn text(s: &Section, key: &str) -> String {
 }
 
 /// `mm-dd-yyyy` and `hh:mmAM` as the project timestamp.
-fn creation_time(date: &str, time: &str) -> Option<String> {
+pub fn creation_time(date: &str, time: &str) -> Option<String> {
     let mut d = date.split('-').map(|p| p.parse::<u32>().ok());
     let (m, day, y) = (d.next()??, d.next()??, d.next()??);
     let time = time.to_ascii_uppercase();

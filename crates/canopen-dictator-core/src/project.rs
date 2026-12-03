@@ -175,6 +175,7 @@ pub fn to_toml(od: &ObjectDictionary) -> String {
     if e.stack.is_some()
         || !e.c.is_empty()
         || !e.od.is_empty()
+        || !e.dcf.is_empty()
         || !e.eds.is_empty()
         || !e.md.is_empty()
         || !e.xdd.is_empty()
@@ -186,6 +187,7 @@ pub fn to_toml(od: &ObjectDictionary) -> String {
         for (key, path) in [
             ("c", &e.c),
             ("od", &e.od),
+            ("dcf", &e.dcf),
             ("eds", &e.eds),
             ("md", &e.md),
             ("xdd", &e.xdd),
@@ -392,6 +394,7 @@ pub fn from_toml(text: &str) -> Result<ObjectDictionary> {
         stack,
         c: get_str(e, "c"),
         od: get_str(e, "od"),
+        dcf: get_str(e, "dcf"),
         eds: get_str(e, "eds"),
         md: get_str(e, "md"),
         xdd: get_str(e, "xdd"),
