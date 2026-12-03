@@ -2,8 +2,6 @@
 
 //! EDS and DCF export (CiA 306), laid out the way CANopenEditor writes them
 //! so the output can be diffed against files produced by that tool.
-//!
-// TODO: CompactSubObj, ObjFlags, boot-up flags (written as 0 for now).
 
 use std::fmt::Write as _;
 
@@ -104,11 +102,16 @@ fn write_object(o: &mut String, index: u16, obj: &Object, dcf: Option<u8>) {
         if obj.flags_pdo {
             let _ = writeln!(o, ";TPDODetectCos=1");
         }
-        o.push('\n');
+    } else {
+        let _ = writeln!(o, "SubNumber=0x{:X}", obj.subs.len());
+    }
+    if obj.obj_flags != 0 {
+        let _ = writeln!(o, "ObjFlags={}", obj.obj_flags);
+    }
+    o.push('\n');
+    if obj.kind == ObjectKind::Var {
         return;
     }
-    let _ = writeln!(o, "SubNumber=0x{:X}", obj.subs.len());
-    o.push('\n');
     for s in &obj.subs {
         let _ = writeln!(o, "[{index:04X}sub{:X}]", s.sub);
         let _ = writeln!(o, "ParameterName={}", s.name);
@@ -174,8 +177,8 @@ fn write_file(od: &ObjectDictionary, file_name: &str, dcf: Option<u8>) -> String
     for b in BAUD_RATES {
         let _ = writeln!(o, "BaudRate_{b}={}", d.baud_rates.contains(&b) as u8);
     }
-    let _ = writeln!(o, "SimpleBootUpMaster=0");
-    let _ = writeln!(o, "SimpleBootUpSlave=0");
+    let _ = writeln!(o, "SimpleBootUpMaster={}", d.boot_up_master as u8);
+    let _ = writeln!(o, "SimpleBootUpSlave={}", d.boot_up_slave as u8);
     let _ = writeln!(o, "Granularity={}", d.granularity);
     let _ = writeln!(o, "DynamicChannelsSupported=0");
     let _ = writeln!(o, "CompactPDO=0");

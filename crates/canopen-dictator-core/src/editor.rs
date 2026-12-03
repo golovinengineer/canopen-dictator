@@ -147,7 +147,8 @@ pub fn change_kind(obj: &mut Object, kind: ObjectKind) {
 }
 
 /// Set the device or CanFestival setting `key` from its text. Supports
-/// `lss_slave`, `lss_master` and `dummy_N` (N = 1..7).
+/// `lss_slave`, `lss_master`, `boot_up_master`, `boot_up_slave` and
+/// `dummy_N` (N = 1..7).
 pub fn apply_setting(od: &mut ObjectDictionary, key: &str, value: &str) -> Result<()> {
     fn num<T: std::str::FromStr>(value: &str, what: &str) -> Result<T> {
         value
@@ -175,6 +176,8 @@ pub fn apply_setting(od: &mut ObjectDictionary, key: &str, value: &str) -> Resul
         "file_version" => d.file_version = v,
         "lss_slave" => d.lss_slave = value == "true",
         "lss_master" => d.lss_master = value == "true",
+        "boot_up_master" => d.boot_up_master = value == "true",
+        "boot_up_slave" => d.boot_up_slave = value == "true",
         "created_by" => d.created_by = v,
         "baud_rates" => {
             d.baud_rates = value
@@ -376,7 +379,8 @@ impl Editor {
     /// Set a field of the selected object: `index` (hex), `name`, `kind`
     /// (`var` / `array` / `record`), `enabled` (`true` / `false`), `callback`
     /// (`true` / `false`), `storage_group`, `count_label`, `flags_pdo`
-    /// (`true` / `false`) or `description`.
+    /// (`true` / `false`), `obj_flags` (decimal or 0x hex, empty for 0) or
+    /// `description`.
     pub fn edit_object(&mut self, key: &str, value: &str) -> Result<()> {
         match key {
             "index" => {
@@ -434,6 +438,18 @@ impl Editor {
                 o.flags_pdo = value == "true";
                 Ok(())
             })?,
+            "obj_flags" => {
+                let flags = match value.trim() {
+                    "" => 0,
+                    v => parse_int(v)
+                        .and_then(|f| u32::try_from(f).ok())
+                        .ok_or_else(|| anyhow!("ObjFlags: {value:?} is not a valid number"))?,
+                };
+                self.with_object(|o| {
+                    o.obj_flags = flags;
+                    Ok(())
+                })?
+            }
             "description" => self.with_object(|o| {
                 o.description = value.to_string();
                 Ok(())

@@ -322,6 +322,8 @@ pub struct Object {
     /// CANopenNode `CO_flagsPDO`: a change of a mapped value triggers the
     /// TPDO (EDS `;TPDODetectCos=1`).
     pub flags_pdo: bool,
+    /// EDS `ObjFlags` (CiA 306); 0 when absent.
+    pub obj_flags: u32,
     pub subs: Vec<SubObject>,
 }
 
@@ -345,6 +347,7 @@ impl Object {
             storage_group: String::new(),
             count_label: String::new(),
             flags_pdo: false,
+            obj_flags: 0,
             subs,
         }
     }
@@ -378,6 +381,9 @@ pub struct DeviceInfo {
     pub tpdo_count: u16,
     pub lss_slave: bool,
     pub lss_master: bool,
+    /// EDS `SimpleBootUpMaster` / `SimpleBootUpSlave`.
+    pub boot_up_master: bool,
+    pub boot_up_slave: bool,
     /// Data type indexes (1..=7) that may be mapped as PDO dummy entries
     /// (EDS `[DummyUsage]`).
     pub dummy_usage: Vec<u16>,

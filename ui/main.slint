@@ -63,6 +63,7 @@ export global App {
     in-out property <string> obj-storage-group;
     in-out property <string> obj-count-label;
     in-out property <bool> obj-flags-pdo;
+    in-out property <string> obj-objflags;
     in-out property <string> obj-description;
     in property <string> obj-note;
     in property <[SubRow]> subs;
@@ -84,6 +85,8 @@ export global App {
 
     in-out property <bool> lss-slave;
     in-out property <bool> lss-master;
+    in-out property <bool> boot-up-slave;
+    in-out property <bool> boot-up-master;
     in property <[bool]> dummy-usage;
     in property <[FormField]> device-fields;
     in property <[FormField]> canfestival-fields;
@@ -615,6 +618,18 @@ component ObjectPane inherits VerticalLayout {
                     text <=> App.obj-count-label;
                     edited(text) => {
                         App.object-edited("count_label", text);
+                    }
+                }
+            }
+
+            Field {
+                label: "ObjFlags (Enter to apply)";
+                width: 160px;
+                LineEdit {
+                    text <=> App.obj-objflags;
+                    font-family: Ui.mono;
+                    accepted => {
+                        App.object-edited("obj_flags", self.text);
                     }
                 }
             }
@@ -1246,6 +1261,30 @@ export component MainWindow inherits Window {
                                 checked <=> App.lss-master;
                                 toggled => {
                                     App.settings-edited("lss_master", self.checked ? "true" : "false");
+                                }
+                            }
+                        }
+
+                        HorizontalLayout {
+                            spacing: Ui.gap;
+                            alignment: start;
+                            Text {
+                                text: "Simple boot-up";
+                                width: 180px;
+                                vertical-alignment: center;
+                            }
+                            CheckBox {
+                                text: "Simple boot-up slave";
+                                checked <=> App.boot-up-slave;
+                                toggled => {
+                                    App.settings-edited("boot_up_slave", self.checked ? "true" : "false");
+                                }
+                            }
+                            CheckBox {
+                                text: "Simple boot-up master";
+                                checked <=> App.boot-up-master;
+                                toggled => {
+                                    App.settings-edited("boot_up_master", self.checked ? "true" : "false");
                                 }
                             }
                         }

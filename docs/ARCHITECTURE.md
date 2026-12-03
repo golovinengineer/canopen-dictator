@@ -56,12 +56,11 @@ A new `stack` value needs no FORMAT_VERSION bump: older builds refuse an unknown
 `format` versions the file. Raise `FORMAT_VERSION` when an older build would
 misread a new key or meaning, or lose data that matters when it saves (older
 builds drop unknown keys). An older format is migrated in memory on load; a
-newer one is refused with a message to update Dictator. Saving keeps the
-file's format unless the content needs a newer one; then it raises the
-format and tells the user (as Cargo does with `Cargo.lock`), so mixed-version
-teams and CI pinned to an older Dictator keep working until someone uses the
-new feature. Only format 1 exists; the migration and keep-format code come
-with the first format change.
+newer one is refused with a message to update Dictator. A file is saved in
+the oldest format that holds its content, so mixed-version teams and CI
+pinned to an older Dictator keep working until someone uses the new feature.
+Format 2 added `boot_up_master`, `boot_up_slave` and `obj_flags`, which 0.5
+would drop on save; format 1 reads as format 2 unchanged.
 
 ### What "CanFestival-compatible" means here
 
@@ -171,7 +170,9 @@ and otherwise writes nothing for them, so 4.0 still builds.
 The inverse of the EDS export. CANopenEditor's comment keys
 `;StorageLocation` and `;TPDODetectCos` are read; octal defaults and limits
 (`010`) are rewritten as decimal, since the project reads them as decimal.
-`CompactSubObj` and unknown data types fail the import.
+A `CompactSubObj` array is expanded into subindexes (see the `eds` module
+doc for where this differs from CANopenEditor); unknown data types fail the
+import.
 
 ### `.od` import and export
 

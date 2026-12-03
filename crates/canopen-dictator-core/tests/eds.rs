@@ -3,7 +3,7 @@
 mod common;
 
 use canopen_dictator_core::export::eds;
-use canopen_dictator_core::model::{ObjectKind, PdoMapping};
+use canopen_dictator_core::model::{Access, DataType, ObjectKind, PdoMapping};
 
 /// Lines that legitimately differ: the sample was exported at a later time
 /// than the project was created, and we keep no modification timestamp.
@@ -100,4 +100,68 @@ fn eds_import_matches_project_and_exports_back() {
     let ours = eds::generate(&od, "example.eds");
     let theirs = common::read_asset("example.eds");
     assert_eq!(stable(&ours), stable(&theirs));
+}
+
+#[test]
+fn boot_up_flags_and_obj_flags_round_trip() {
+    let theirs = common::read_asset("example.eds")
+        .replace("SimpleBootUpMaster=0", "SimpleBootUpMaster=1")
+        .replace("SimpleBootUpSlave=0", "SimpleBootUpSlave=1")
+        .replace(";TPDODetectCos=1\n", ";TPDODetectCos=1\nObjFlags=3\n")
+        .replace("SubNumber=0x9\n", "SubNumber=0x9\nObjFlags=1\n");
+    let od = canopen_dictator_core::eds::parse(&theirs).unwrap();
+    assert!(od.device.boot_up_master && od.device.boot_up_slave);
+    assert_eq!(od.objects[&0x2005].obj_flags, 3);
+    assert_eq!(od.objects[&0x2100].obj_flags, 1);
+    let ours = eds::generate(&od, "example.eds");
+    assert_eq!(stable(&ours), stable(&theirs));
+}
+
+#[test]
+fn compact_array_is_expanded() {
+    let od = canopen_dictator_core::eds::parse(
+        "[ManufacturerObjects]\nSupportedObjects=2\n1=0x2100\n2=0x2102\n\
+         [2100]\nParameterName=Demo array\nObjectType=0x8\nCompactSubObj=3\n\
+         DataType=0x0003\nAccessType=rw\nLowLimit=-5\nHighLimit=100\nDefaultValue=7\n\
+         PDOMapping=1\n\
+         [2102]\nParameterName=Named\nObjectType=0x8\nCompactSubObj=2\nDataType=0x0007\n\
+         AccessType=ro\nDefaultValue=5\n\
+         [2102Name]\nNrOfEntries=1\n2=Second\n\
+         [2102Value]\nNrOfEntries=1\n1=0x42\n",
+    )
+    .unwrap();
+    let a = &od.objects[&0x2100];
+    let subs: Vec<_> = a
+        .subs
+        .iter()
+        .map(|s| (s.name.as_str(), s.data_type, s.access, s.default.as_str()))
+        .collect();
+    assert_eq!(
+        subs,
+        [
+            ("NrOfObjects", DataType::U8, Access::Ro, "0x03"),
+            ("Demo array01", DataType::I16, Access::Rw, "7"),
+            ("Demo array02", DataType::I16, Access::Rw, "7"),
+            ("Demo array03", DataType::I16, Access::Rw, "7"),
+        ]
+    );
+    let s = &a.subs[3];
+    assert_eq!(
+        (s.min.as_str(), s.max.as_str(), s.pdo),
+        ("-5", "100", PdoMapping::Optional)
+    );
+    let n = &od.objects[&0x2102];
+    let subs: Vec<_> = n
+        .subs
+        .iter()
+        .map(|s| (s.name.as_str(), s.default.as_str()))
+        .collect();
+    assert_eq!(
+        subs,
+        [
+            ("NrOfObjects", "0x02"),
+            ("Named01", "0x42"),
+            ("Second", "5")
+        ]
+    );
 }
