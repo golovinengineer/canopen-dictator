@@ -13,6 +13,11 @@
     <sub-class-of type="application/xml"/>
     <glob pattern="*.od"/>
   </mime-type>
+  <mime-type type="application/x-canfestival-dcf">
+    <comment>CanFestival device configuration file</comment>
+    <sub-class-of type="text/plain"/>
+    <glob pattern="*.dcf"/>
+  </mime-type>
   <mime-type type="application/x-canopen-xdd">
     <comment>CANopen XML device description</comment>
     <sub-class-of type="application/xml"/>

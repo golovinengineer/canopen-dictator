@@ -145,6 +145,23 @@ cat > "$APP/Contents/Info.plist" <<EOF
         </dict>
         <dict>
             <key>UTTypeIdentifier</key>
+            <string>$BUNDLE_ID.dcf</string>
+            <key>UTTypeDescription</key>
+            <string>CanFestival device configuration file</string>
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.plain-text</string>
+            </array>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key>
+                <array>
+                    <string>dcf</string>
+                </array>
+            </dict>
+        </dict>
+        <dict>
+            <key>UTTypeIdentifier</key>
             <string>$BUNDLE_ID.xdd</string>
             <key>UTTypeDescription</key>
             <string>CANopen XML device description</string>
@@ -204,6 +221,7 @@ cat > "$APP/Contents/Info.plist" <<EOF
             <key>LSItemContentTypes</key>
             <array>
                 <string>$BUNDLE_ID.od</string>
+                <string>$BUNDLE_ID.dcf</string>
                 <string>$BUNDLE_ID.xdd</string>
                 <string>$BUNDLE_ID.eds</string>
             </array>

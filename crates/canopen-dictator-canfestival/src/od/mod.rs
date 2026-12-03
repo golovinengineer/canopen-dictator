@@ -25,8 +25,8 @@
 //! (`eds_utils.py: GenerateNode`), so the result is what objdictedit would
 //! have saved after importing the EDS of the same project.
 
-mod export;
-mod import;
+pub(crate) mod export;
+pub(crate) mod import;
 mod pickle;
 
 pub use export::{generate, to_node};

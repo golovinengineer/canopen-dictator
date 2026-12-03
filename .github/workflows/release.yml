@@ -247,7 +247,7 @@ jobs:
           `sudo apt install ./dictator_*.deb`
           That installs `dictator` (window, terminal UI and command line), puts
           Dictator in the app menu, opens `.objdict` projects on a double click,
-          offers Dictator in Open With for `.od`, `.xdd`, `.xdc` and `.eds` files,
+          offers Dictator in Open With for `.od`, `.dcf`, `.xdd`, `.xdc` and `.eds` files,
           and makes `find_package(Dictator)` work in CMake.
 
           On other distributions, unpack `dictator-*-linux-amd64.tar.gz` or

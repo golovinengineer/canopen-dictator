@@ -284,11 +284,11 @@ fn format_overrides_the_extension_and_stack_picks_what_c_generates() {
         "check".as_ref(),
         project.as_ref(),
         "--format".as_ref(),
-        "dcf".as_ref(),
+        "xyz".as_ref(),
     ]);
     assert!(!ok);
     assert!(
-        stderr.contains("unknown format dcf (supported: toml, xdd, od, eds)"),
+        stderr.contains("unknown format xyz (supported: toml, xdd, od, dcf, eds)"),
         "{stderr}"
     );
 

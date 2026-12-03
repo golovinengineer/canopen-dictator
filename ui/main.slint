@@ -107,6 +107,7 @@ export global App {
     callback export-xdd();
     callback export-docs();
     callback export-od();
+    callback export-dcf();
     callback canopennode-defaults();
     callback install-cmake-package();
     callback install-command-line-tool();
@@ -1051,6 +1052,13 @@ export component MainWindow inherits Window {
                     shortcut: @keys(Control + Shift + O);
                     activated => {
                         App.export-od();
+                    }
+                }
+
+                MenuItem {
+                    title: "CanFestival DCF…";
+                    activated => {
+                        App.export-dcf();
                     }
                 }
 

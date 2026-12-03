@@ -289,6 +289,7 @@ impl Gui {
         let targets = [
             (io::ExportTarget::C, &ed.od.export.c),
             (io::ExportTarget::Od, &ed.od.export.od),
+            (io::ExportTarget::Dcf, &ed.od.export.dcf),
             (io::ExportTarget::Eds, &ed.od.export.eds),
             (io::ExportTarget::Markdown, &ed.od.export.md),
             (io::ExportTarget::Xdd, &ed.od.export.xdd),
@@ -520,7 +521,7 @@ impl Gui {
             .dialog()
             .add_filter(
                 "Object dictionary",
-                &["objdict", "toml", "xdd", "xdc", "eds", "od"],
+                &["objdict", "toml", "xdd", "xdc", "eds", "od", "dcf"],
             )
             .pick_file();
         match picked {
@@ -893,6 +894,17 @@ pub fn run(initial: Option<PathBuf>) -> Result<()> {
         },
         &[],
         io::export_od
+    ));
+    on!(on_export_dcf, |g| g.export(
+        io::ExportTarget::Dcf,
+        None,
+        ExportDialog {
+            what: "CanFestival project",
+            default_name: "ObjDict.dcf",
+            ext: "dcf",
+        },
+        &[],
+        io::export_dcf
     ));
     on!(on_export_eds, |g| {
         let name = format!("{}.eds", g.editor.borrow().project_stem());

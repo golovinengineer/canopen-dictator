@@ -14,12 +14,13 @@ use canopen_dictator_core::model::Stack;
 use canopen_dictator_core::{eds, export, project};
 
 /// File extensions (lowercase) that are imported rather than opened.
-pub const IMPORT_EXTENSIONS: [&str; 5] = ["xdd", "xdc", "xpd", "eds", "od"];
+pub const IMPORT_EXTENSIONS: [&str; 6] = ["xdd", "xdc", "xpd", "eds", "od", "dcf"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ExportTarget {
     C,
     Od,
+    Dcf,
     Eds,
     Markdown,
     Xdd,
@@ -31,6 +32,7 @@ impl ExportTarget {
         match self {
             Self::C => "C",
             Self::Od => "CanFestival .od",
+            Self::Dcf => "CanFestival .dcf",
             Self::Eds => "EDS",
             Self::Markdown => "Markdown",
             Self::Xdd => "XDD",
@@ -42,6 +44,7 @@ impl ExportTarget {
         match self {
             Self::C => &mut setup.c,
             Self::Od => &mut setup.od,
+            Self::Dcf => &mut setup.dcf,
             Self::Eds => &mut setup.eds,
             Self::Markdown => &mut setup.md,
             Self::Xdd => &mut setup.xdd,
@@ -52,6 +55,7 @@ impl ExportTarget {
         match self {
             Self::C => "--c",
             Self::Od => "--od",
+            Self::Dcf => "--dcf",
             Self::Eds => "--eds",
             Self::Markdown => "--md",
             Self::Xdd => "--xdd",
@@ -70,6 +74,7 @@ pub fn export_targets(
     [
         (ExportTarget::C, &od.export.c),
         (ExportTarget::Od, &od.export.od),
+        (ExportTarget::Dcf, &od.export.dcf),
         (ExportTarget::Eds, &od.export.eds),
         (ExportTarget::Markdown, &od.export.md),
         (ExportTarget::Xdd, &od.export.xdd),
@@ -124,6 +129,7 @@ pub fn export_target(
             Stack::CanopenNode => export_canopennode(od, path, canopennode::DEFAULT_NAME),
         },
         ExportTarget::Od => export_od(od, path),
+        ExportTarget::Dcf => export_dcf(od, path),
         ExportTarget::Eds => export_eds(od, path),
         ExportTarget::Markdown => export_markdown(od, path, project_name),
         ExportTarget::Xdd => export_xdd(od, path),
@@ -160,29 +166,31 @@ fn extension(path: &Path) -> String {
         .unwrap_or_default()
 }
 
-/// XDD, EDS or CanFestival `.od`: becomes a new, unsaved project.
+/// XDD, EDS or CanFestival `.od`/`.dcf`: becomes a new, unsaved project.
 pub fn is_import(path: &Path) -> bool {
     IMPORT_EXTENSIONS.contains(&extension(path).as_str())
 }
 
-/// Open a native project (`toml`) or import an XDD / EDS / `.od` (`xdd`,
-/// `eds`, `od`): `format` if given (`--format`), else by file extension.
+/// Open a native project (`toml`) or import an XDD / EDS / `.od` / `.dcf`
+/// (`xdd`, `eds`, `od`, `dcf`): `format` if given (`--format`), else by file extension.
 /// Also returns warnings: what an import could not carry over, and the
 /// values that won't export (see [`ObjectDictionary::value_problems`]).
 /// Those values are kept, so they can be fixed in the editor.
 pub fn open(path: &Path, format: Option<&str>) -> Result<(ObjectDictionary, Vec<String>)> {
     let format = format.unwrap_or(match extension(path).as_str() {
         "od" => "od",
+        "dcf" => "dcf",
         "xdd" | "xdc" | "xpd" => "xdd",
         "eds" => "eds",
         _ => "toml",
     });
     let (od, mut warnings) = match format {
         "od" => canfestival::od::load(path).map(|i| (i.od, i.warnings))?,
+        "dcf" => canfestival::dcf::load(path).map(|i| (i.od, i.warnings))?,
         "xdd" => (xdd::load(path)?, Vec::new()),
         "eds" => (eds::load(path)?, Vec::new()),
         "toml" => (project::load(path)?, Vec::new()),
-        other => bail!("unknown format {other} (supported: toml, xdd, od, eds)"),
+        other => bail!("unknown format {other} (supported: toml, xdd, od, dcf, eds)"),
     };
     warnings.extend(
         od.value_problems()
@@ -252,6 +260,11 @@ pub fn export_canopennode(od: &ObjectDictionary, path: &Path, name: &str) -> Res
 pub fn export_od(od: &ObjectDictionary, path: &Path) -> Result<()> {
     check_values(od)?;
     write(path, canfestival::od::generate(od)?)
+}
+
+pub fn export_dcf(od: &ObjectDictionary, path: &Path) -> Result<()> {
+    check_values(od)?;
+    write(path, canfestival::dcf::generate(od, &file_name(path)?)?)
 }
 
 pub fn export_eds(od: &ObjectDictionary, path: &Path) -> Result<()> {
@@ -334,6 +347,7 @@ mod tests {
             "example.xdd",
             "example.eds",
             "example.od",
+            "example.dcf",
         ] {
             let (_, warnings) = open(&asset(name), None).unwrap();
             assert!(
@@ -365,12 +379,13 @@ mod tests {
 
         let dir = std::env::temp_dir().join(format!("dictator-io-test-{}", std::process::id()));
         type Export = fn(&ObjectDictionary, &Path) -> Result<()>;
-        let exports: [(&str, Export); 6] = [
+        let exports: [(&str, Export); 7] = [
             ("ObjDict.c", export_c),
             ("OD.c", |od, p| {
                 export_canopennode(od, p, canopennode::DEFAULT_NAME)
             }),
             ("example.od", export_od),
+            ("example.dcf", export_dcf),
             ("example.eds", export_eds),
             ("example.xdd", export_xdd),
             ("example.md", |od, p| {

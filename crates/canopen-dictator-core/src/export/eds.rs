@@ -13,7 +13,7 @@ use crate::model::*;
 const BAUD_RATES: [u32; 8] = [10, 20, 50, 125, 250, 500, 800, 1000];
 
 /// `hh:mmAM` and `mm-dd-yyyy` from the project timestamp.
-fn eds_time(ts: &str) -> (String, String) {
+pub fn eds_time(ts: &str) -> (String, String) {
     match split_timestamp(ts) {
         Some((y, m, d, h, min, _)) => {
             let (h12, ampm) = match h {

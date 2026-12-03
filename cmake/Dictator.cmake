@@ -4,8 +4,8 @@
 # Needs CMake 3.20 or newer.
 #
 #   dictator_add_object_dictionary(<target>
-#       PROJECT  <file>          # .objdict (or .objdict.toml), .xdd, .eds or .od
-#       [FORMAT  toml|xdd|od|eds] # PROJECT's format, if not its extension's
+#       PROJECT  <file>          # .objdict (or .objdict.toml), .xdd, .eds, .od or .dcf
+#       [FORMAT  toml|xdd|od|dcf|eds] # PROJECT's format, if not its extension's
 #       [STACK   co_stack|canopennode] # default: the project's [export] stack
 #       [NAME    <name>]         # <name>.c / <name>.h; ObjDict, or OD for
 #                                # canopennode
@@ -36,7 +36,7 @@ function(dictator_add_object_dictionary target)
   get_filename_component(project_ext "${project}" LAST_EXT)
   string(TOLOWER "${project_ext}" project_ext)
   if(NOT stack AND EXISTS "${project}"
-     AND (arg_FORMAT STREQUAL "toml" OR (NOT DEFINED arg_FORMAT AND NOT project_ext MATCHES "^\\.(xdd|xdc|xpd|eds|od)$")))
+     AND (arg_FORMAT STREQUAL "toml" OR (NOT DEFINED arg_FORMAT AND NOT project_ext MATCHES "^\\.(xdd|xdc|xpd|eds|od|dcf)$")))
     file(READ "${project}" project_text)
     if(project_text MATCHES "\n\\[export\\]\r?\nstack = \"([a-z_]+)\"")
       set(stack "${CMAKE_MATCH_1}")

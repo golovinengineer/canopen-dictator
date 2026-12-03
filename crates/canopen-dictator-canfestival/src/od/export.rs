@@ -35,7 +35,7 @@ fn s(text: &str) -> Py {
     Py::Str(text.to_string())
 }
 
-fn type_default(t: DataType) -> Py {
+pub(crate) fn type_default(t: DataType) -> Py {
     match t {
         DataType::Boolean => Py::Bool(false),
         DataType::Real32 | DataType::Real64 => Py::Float("0.0".into()),
@@ -48,7 +48,7 @@ fn type_default(t: DataType) -> Py {
 }
 
 /// The `default` of a DS-301 table sub-entry, as node.py writes it.
-fn table_default(d: TableDefault, t: DataType) -> Py {
+pub(crate) fn table_default(d: TableDefault, t: DataType) -> Py {
     match d {
         TableDefault::Type => type_default(t),
         TableDefault::NodeId(offset) => Py::Str(format!("\"$NODEID+0x{offset:X}\"")),
@@ -96,7 +96,7 @@ fn table_type(ty: u16, ctx: &str) -> Result<DataType> {
         .ok_or_else(|| anyhow!("{ctx}: CanFestival data type 0x{ty:04X} is not supported"))
 }
 
-fn sub_def(name: &str, t: DataType, access: Access, pdo: bool) -> Py {
+pub(crate) fn sub_def(name: &str, t: DataType, access: Access, pdo: bool) -> Py {
     let access = match access {
         Access::Ro => "ro",
         Access::Wo => "wo",
@@ -251,7 +251,7 @@ pub fn to_node(od: &ObjectDictionary) -> Result<Py> {
 }
 
 /// `AddMappingEntry` result: `{name, struct, need, values}`.
-fn mapping_entry(name: &str, structure: u8, values: Vec<Py>) -> Py {
+pub(crate) fn mapping_entry(name: &str, structure: u8, values: Vec<Py>) -> Py {
     Py::Dict(vec![
         (s("name"), s(name)),
         (s("struct"), Py::Int(structure as i128)),
