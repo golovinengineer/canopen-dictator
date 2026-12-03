@@ -418,7 +418,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: golovinengineer/canopen-dictator@v0.5.0
+      - uses: golovinengineer/canopen-dictator@v0.6.0
       - run: dictator check device.objdict --strict
       - run: |
           dictator export device.objdict \
@@ -437,7 +437,7 @@ after it. GitLab CI, `.gitlab-ci.yml`:
 object-dictionary:
   image: rust:latest
   variables:
-    DICTATOR_VERSION: "0.5.0"
+    DICTATOR_VERSION: "0.6.0"
     CARGO_HOME: $CI_PROJECT_DIR/.cargo
   cache:
     key: dictator-$DICTATOR_VERSION
@@ -574,7 +574,7 @@ target_link_libraries(firmware PRIVATE node_a node_b)
 
 The module runs `DICTATOR_EXECUTABLE` if set, else `dictator` from `PATH`.
 A version given to `find_package` is checked against `dictator --version`;
-`STACK co_stack` and `canopennode` need 0.5 or newer, `STACK canfestival` and `DOCS` 0.6 or newer.
+`STACK co_stack` and `canopennode` need 0.5 or newer, `STACK canfestival`, `CIA_DCF`, `DOCS` and `README` 0.6 or newer.
 There are three ways to make the module available:
 
 - **`dictator cmake install`**, once per user, however Dictator was
