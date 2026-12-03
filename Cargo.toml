@@ -2,7 +2,7 @@
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.6.0"
+version = "0.6.99"
 edition = "2024"
 repository = "https://github.com/golovinengineer/canopen-dictator"
 keywords = ["canopen", "can", "object-dictionary", "canfestival", "eds"]
@@ -12,9 +12,9 @@ categories = ["embedded", "development-tools", "command-line-utilities", "gui"]
 anyhow = "1.0.104"
 roxmltree = "0.21.2"
 serde_json = { version = "1.0", features = ["preserve_order"] }
-canopen-dictator-core = { path = "crates/canopen-dictator-core", version = "=0.6.0" }
-canopen-dictator-canfestival = { path = "crates/canopen-dictator-canfestival", version = "=0.6.0" }
-canopen-dictator-canopennode = { path = "crates/canopen-dictator-canopennode", version = "=0.6.0" }
+canopen-dictator-core = { path = "crates/canopen-dictator-core", version = "=0.6.99" }
+canopen-dictator-canfestival = { path = "crates/canopen-dictator-canfestival", version = "=0.6.99" }
+canopen-dictator-canopennode = { path = "crates/canopen-dictator-canopennode", version = "=0.6.99" }
 
 [package]
 name = "canopen-dictator"
