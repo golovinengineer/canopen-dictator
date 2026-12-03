@@ -280,12 +280,11 @@ impl Gui {
         )));
         app.set_device_fields(form(ed.device_fields()));
         app.set_canfestival_fields(form(ed.canfestival_fields()));
-        app.set_export_stack(
-            ed.od
-                .export
-                .stack
-                .map_or(0, |stack| if stack == Stack::CoStack { 1 } else { 2 }),
-        );
+        app.set_export_stack(ed.od.export.stack.map_or(0, |stack| match stack {
+            Stack::CoStack => 1,
+            Stack::CanopenNode => 2,
+            Stack::Canfestival => 3,
+        }));
         let targets = [
             (io::ExportTarget::C, &ed.od.export.c),
             (io::ExportTarget::Od, &ed.od.export.od),
@@ -863,12 +862,23 @@ pub fn run(initial: Option<PathBuf>) -> Result<()> {
         io::ExportTarget::C,
         Some(Stack::CoStack),
         ExportDialog {
-            what: "CanFestival C code",
+            what: "CanFestival C code (co_stack)",
             default_name: "ObjDict.c",
             ext: "c",
         },
         &[],
         io::export_c
+    ));
+    on!(on_export_c_upstream, |g| g.export(
+        io::ExportTarget::C,
+        Some(Stack::Canfestival),
+        ExportDialog {
+            what: "CanFestival C code (upstream)",
+            default_name: "ObjDict.c",
+            ext: "c",
+        },
+        &[],
+        io::export_c_upstream
     ));
     on!(on_export_canopennode, |g| {
         let warnings = defaults::check(&g.editor.borrow().od);

@@ -56,9 +56,10 @@ Dictator aims to be one editor for all of them:
   which aren't in the header, get the node name too, and string and domain
   arrays are marked `nonstring` so `-Wextra -Werror` builds pass).
   [CANopenNode](https://github.com/CANopenNode/CANopenNode) v4 `OD.c`/`OD.h`
-  is done too, token-identical to CANopenEditor's output. Current upstream
-  [CanFestival](https://github.com/beremiz/canfestival), reworked in 2026
-  with DCF project files, is next.
+  is done too, token-identical to CANopenEditor's output, and so is current
+  upstream [CanFestival](https://github.com/beremiz/canfestival), reworked
+  in 2026 with DCF project files: its `gen_cfile` output, except where that
+  isn't valid C.
 - **Not tied to one stack.** The same project generates code for each
   supported stack, so a team moving a device from one stack to another can
   build both from one dictionary during the move, instead of maintaining it
@@ -79,7 +80,7 @@ Dictator aims to be one editor for all of them:
 | CANopenEditor XDD (4.x) | ✓ | ✓ | CANopenEditor's layout; disabled objects kept |
 | CanFestival `.od` | ✓ | ✓ | opens in CanFestival 3.x `objdictedit` |
 | CanFestival `.dcf` | ✓ | ✓ | opens in current upstream CanFestival `objdictedit` |
-| CanFestival C (`.c` + `.h`) | | ✓ | for co_stack; token-identical to `gen_cfile` |
+| CanFestival C (`.c` + `.h`) | | ✓ | for co_stack or current upstream CanFestival; token-identical to their `gen_cfile`, except where that isn't valid C |
 | CANopenNode v4 C (`OD.c` + `OD.h`) | | ✓ | token-identical to CANopenEditor's |
 | EDS | ✓ | ✓ | CANopenEditor's layout |
 | Markdown documentation | | ✓ | CANopenEditor's layout |
@@ -338,9 +339,9 @@ output flags ignore the stored paths. `--c` and
 `.c`. `--xdd` writes a CANopenEditor XDD with every object, disabled ones
 marked as such (CanFestival settings, callbacks and save flags have no place
 in it); it warns about a DOMAIN's default, which the XDD doesn't keep, and
-an OCTET_STRING without a default, which reads back as a DOMAIN. `--stack` is the stack `--c` generates for: the project's `[export]` stack, else `co_stack`, the CanFestival fork Dictator's CanFestival C is written for, or
-`canopennode`, the same as `--canopennode`; `canfestival`, current upstream
-CanFestival, isn't supported yet. `--format` (`toml` for a `.objdict`
+an OCTET_STRING without a default, which reads back as a DOMAIN. `--stack` is the stack `--c` generates for: the project's `[export]` stack, else `co_stack`, the CanFestival fork; or
+`canfestival`, current upstream CanFestival; or `canopennode`, the same as
+`--canopennode`. `--format` (`toml` for a `.objdict`
 project, `xdd` for `.xdd`/`.xdc`/`.xpd`, `od`, `dcf` or `eds`) says what the input
 file is, for `export`, `check` and `import`; without it the file extension
 decides, and anything not listed opens as a project. `--prefix` names the C symbols of that export: it replaces the
@@ -470,7 +471,7 @@ committed:
 find_package(Dictator 0.5 REQUIRED)  # or include(path/to/Dictator.cmake)
 dictator_add_object_dictionary(od
     PROJECT  ${CMAKE_CURRENT_SOURCE_DIR}/device.objdict  # or .xdd / .eds / .od / .dcf
-    STACK    co_stack          # or canopennode
+    STACK    co_stack          # or canfestival, canopennode
     LINK     canfestival       # your target that provides the stack's headers
     EDS      device.eds        # optional, built by `od_docs`
     XDD      device.xdd        # optional, built by `od_docs`
@@ -487,19 +488,20 @@ them.
 `FORMAT toml|xdd|od|eds` (`--format`) says what `PROJECT` is when its
 extension doesn't.
 
-`STACK` is `co_stack` (`--c`) or `canopennode` (`--canopennode`). It may be
+`STACK` is `co_stack` (`--c`), `canfestival` (current upstream CanFestival,
+`--stack canfestival --c`) or `canopennode` (`--canopennode`). It may be
 omitted when a TOML project (`.objdict`, `.objdict.toml`) names a stack in `[export]`.
-`STACK canfestival` meant co_stack up to Dictator 0.4; it now stops the
-configure step and asks for `STACK co_stack`, since current upstream
-CanFestival is a different stack, not supported yet. `NAME` is the file name,
+`STACK canfestival` meant co_stack up to Dictator 0.4. `NAME` is the file name,
 `ObjDict` by default, or `OD` for `canopennode`, the name CANopenNode's
 `CANopen.c` includes. For `canopennode`, `LINK` your target that provides
 CANopenNode's headers and your `CO_driver_target.h`: `OD.c` needs them.
 
 `PREFIX <name>` is the C name prefix (`--prefix`): it replaces the project's
-`node_name` for `co_stack`, and is the object dictionary name (`OD` by
+`node_name` for `co_stack` and `canfestival`, and is the object dictionary name (`OD` by
 default) for `canopennode`. Two nodes in one firmware can share a project; the
-node id is set at run time with `setNodeId`, so nothing else differs:
+node id is set at run time with `setNodeId`, so nothing else differs. Not with
+`canfestival`: like upstream's `gen_cfile`, it leaves the prefix off mapped
+variables (0x2000–0xBFFF), so two such nodes clash at link time:
 
 ```cmake
 dictator_add_object_dictionary(node_a PROJECT device.objdict STACK co_stack
@@ -511,7 +513,7 @@ target_link_libraries(firmware PRIVATE node_a node_b)
 
 The module runs `DICTATOR_EXECUTABLE` if set, else `dictator` from `PATH`.
 A version given to `find_package` is checked against `dictator --version`;
-`STACK co_stack` and `canopennode` need 0.5 or newer.
+`STACK co_stack` and `canopennode` need 0.5 or newer, `STACK canfestival` 0.6 or newer.
 There are three ways to make the module available:
 
 - **`dictator cmake install`**, once per user, however Dictator was
@@ -584,6 +586,8 @@ sub = [
   as you typed them.
 - `node_name` prefixes the generated C names (`<name>_Data`, …), so the C
   export needs it to be a C identifier.
+- `[export] stack` is what `c` is generated for: `co_stack`, `canfestival`
+  (current upstream CanFestival) or `canopennode`.
 
 The format is documented at the top of
 [`crates/canopen-dictator-core/src/project.rs`](crates/canopen-dictator-core/src/project.rs),

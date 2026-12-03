@@ -46,7 +46,7 @@ fn bad_export_stack_is_refused() {
         .to_string();
     assert_eq!(
         err,
-        "unknown stack other (supported: co_stack, canopennode)"
+        "unknown stack other (supported: co_stack, canopennode, canfestival)"
     );
 }
 

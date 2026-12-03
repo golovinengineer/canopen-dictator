@@ -25,7 +25,7 @@ project back to CANopenEditor.
 | Callbacks default to off | CanFestival's own default; enabled per object |
 | Exports use the project's `created` time for creation *and* modification | Re-exporting an unchanged project gives byte-identical files |
 | Workspace of four crates; `canopen-dictator-canfestival` is LGPL-2.1-or-later, the rest MIT OR Apache-2.0 | The C generator is a port of LGPL CanFestival code and cannot be relicensed; keeping it in its own crate leaves everything else permissive. CANopenNode and CANopenEditor formats live in `canopen-dictator-canopennode`; `canopen-dictator-core` keeps the model, the project file and the tool-neutral exports |
-| The CMake module's `STACK canfestival` is an error asking for `co_stack`, not an alias | Up to 0.4 it generated co_stack C; current upstream CanFestival (#51) is a different stack, so silently switching or keeping an alias that later changes meaning would break builds confusingly. `--c` without `--stack` stays co_stack for existing scripts |
+| `STACK canfestival` (CMake) and `--stack canfestival` mean current upstream CanFestival, `co_stack` its fork | Up to 0.4 `STACK canfestival` generated co_stack C; 0.5 refused it; a 0.4 build moved straight to 0.6 fails to compile against co_stack headers rather than switching stacks silently. `--c` without `--stack` stays co_stack for existing scripts |
 | Slint used under its Royalty-free License 2.0, attribution via `AboutSlint` in the About dialog | Desktop use is free under any app licence; the GPLv3 option would force GPL on the whole binary |
 
 ## Notes
@@ -51,7 +51,7 @@ per-subindex descriptions in `[object.0xNNNN.doc]`. Defaults and limits are
 strings so `0x22000508` and `$NODEID+0x180` survive as typed. The optional
 `[export]` table stores export setup; older Dictator builds ignore and drop it on
 save, which is acceptable because it is setup rather than dictionary data.
-A new `stack` value needs a FORMAT_VERSION bump, since older builds refuse unknown stacks.
+A new `stack` value needs no FORMAT_VERSION bump: older builds refuse an unknown stack by name, and only in the projects that use it.
 
 `format` versions the file. Raise `FORMAT_VERSION` when an older build would
 misread a new key or meaning, or lose data that matters when it saves (older

@@ -6,10 +6,12 @@
 #   dictator_add_object_dictionary(<target>
 #       PROJECT  <file>          # .objdict (or .objdict.toml), .xdd, .eds, .od or .dcf
 #       [FORMAT  toml|xdd|od|dcf|eds] # PROJECT's format, if not its extension's
-#       [STACK   co_stack|canopennode] # default: the project's [export] stack
+#       [STACK   co_stack|canfestival|canopennode] # default: the project's
+#                                # [export] stack; canfestival is current
+#                                # upstream CanFestival, co_stack its fork
 #       [NAME    <name>]         # <name>.c / <name>.h; ObjDict, or OD for
 #                                # canopennode
-#       [PREFIX  <prefix>]       # C name prefix: co_stack's <prefix>_Data
+#       [PREFIX  <prefix>]       # C name prefix: CanFestival's <prefix>_Data
 #                                # instead of the project's node name,
 #                                # CANopenNode's <prefix>_RAM instead of OD_RAM
 #       [LINK    <targets>...]   # the stack's headers, linked PUBLIC
@@ -46,14 +48,12 @@ function(dictator_add_object_dictionary target)
   if(NOT stack)
     message(FATAL_ERROR "dictator_add_object_dictionary: STACK is required unless the project names a stack in [export]")
   endif()
-  if(stack STREQUAL "co_stack")
+  if(stack STREQUAL "co_stack" OR stack STREQUAL "canfestival")
     set(name ObjDict)
   elseif(stack STREQUAL "canopennode")
     set(name OD)
-  elseif(stack STREQUAL "canfestival")
-    message(FATAL_ERROR "dictator_add_object_dictionary: STACK canfestival (current upstream CanFestival) isn't supported yet (#51); for the co_stack fork, which STACK canfestival generated before Dictator 0.5, use STACK co_stack")
   else()
-    message(FATAL_ERROR "dictator_add_object_dictionary: unknown STACK ${stack} (supported: co_stack, canopennode)")
+    message(FATAL_ERROR "dictator_add_object_dictionary: unknown STACK ${stack} (supported: co_stack, canopennode, canfestival)")
   endif()
   if(DEFINED arg_NAME)
     set(name "${arg_NAME}")

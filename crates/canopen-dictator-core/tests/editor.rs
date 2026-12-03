@@ -150,9 +150,11 @@ fn edits_export_stack() {
     assert_eq!(ed.od.export.stack, Some(Stack::CoStack));
     ed.edit_setting("stack", "canopennode").unwrap();
     assert_eq!(ed.od.export.stack, Some(Stack::CanopenNode));
+    ed.edit_setting("stack", "canfestival").unwrap();
+    assert_eq!(ed.od.export.stack, Some(Stack::Canfestival));
     ed.edit_setting("stack", "").unwrap();
     assert_eq!(ed.od.export.stack, None);
-    assert!(ed.edit_setting("stack", "canfestival").is_err());
+    assert!(ed.edit_setting("stack", "cf3").is_err());
 }
 
 #[test]

@@ -386,8 +386,9 @@ pub fn from_toml(text: &str) -> Result<ObjectDictionary> {
         .get("stack")
         .and_then(Value::as_str)
         .map(|s| {
-            Stack::from_short(s)
-                .ok_or_else(|| anyhow!("unknown stack {s} (supported: co_stack, canopennode)"))
+            Stack::from_short(s).ok_or_else(|| {
+                anyhow!("unknown stack {s} (supported: co_stack, canopennode, canfestival)")
+            })
         })
         .transpose()?;
     od.export = ExportSetup {

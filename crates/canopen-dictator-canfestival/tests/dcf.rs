@@ -49,6 +49,18 @@ fn imported_dcf_generates_the_reference_c() {
 }
 
 #[test]
+fn imported_dcf_generates_the_upstream_reference_c() {
+    let mut import = dcf::load(&common::asset("example.dcf")).unwrap();
+    import.od.objects.get_mut(&0x2102).unwrap().callback = true;
+    let (c, h) = gen_c::generate_upstream(&import.od, "ObjDict.h").unwrap();
+    common::assert_same_tokens(&h, &common::read_asset("upstream/ObjDict.h"), "ObjDict.h");
+    // Dictator leaves out the `(UNS8*)` cast on array definitions (not valid C).
+    let reference_c = common::read_asset("upstream/ObjDict.c").replace("] = (UNS8*)\"", "] = \"");
+    // Like gen_cfile, upstream mode leaves the node name off mapped callback tables.
+    common::assert_same_tokens(&common::prefix_callbacks(&c), &reference_c, "ObjDict.c");
+}
+
+#[test]
 fn project_exports_the_reference_dcf() {
     let mut project = common::canfestival_project();
     project.device.description.clear();

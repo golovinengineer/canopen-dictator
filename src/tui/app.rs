@@ -112,6 +112,7 @@ impl Field {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum ExportKind {
     C,
+    CUpstream,
     CanopenNode,
     Od,
     Dcf,
@@ -121,8 +122,9 @@ pub enum ExportKind {
 }
 
 impl ExportKind {
-    pub const ALL: [ExportKind; 7] = [
+    pub const ALL: [ExportKind; 8] = [
         ExportKind::C,
+        ExportKind::CUpstream,
         ExportKind::CanopenNode,
         ExportKind::Od,
         ExportKind::Dcf,
@@ -134,6 +136,7 @@ impl ExportKind {
     pub fn key(self) -> char {
         match self {
             ExportKind::C => 'c',
+            ExportKind::CUpstream => 'u',
             ExportKind::CanopenNode => 'n',
             ExportKind::Od => 'o',
             ExportKind::Dcf => 'd',
@@ -145,7 +148,8 @@ impl ExportKind {
 
     pub fn label(self) -> &'static str {
         match self {
-            ExportKind::C => "CanFestival C code (.c + .h)",
+            ExportKind::C => "CanFestival C code (co_stack, .c + .h)",
+            ExportKind::CUpstream => "CanFestival C code (upstream, .c + .h)",
             ExportKind::CanopenNode => "CANopenNode C code (.c + .h)",
             ExportKind::Od => "CanFestival project (.od)",
             ExportKind::Dcf => "CanFestival project (.dcf)",
@@ -157,7 +161,7 @@ impl ExportKind {
 
     pub fn target(self) -> io::ExportTarget {
         match self {
-            ExportKind::C | ExportKind::CanopenNode => io::ExportTarget::C,
+            ExportKind::C | ExportKind::CUpstream | ExportKind::CanopenNode => io::ExportTarget::C,
             ExportKind::Od => io::ExportTarget::Od,
             ExportKind::Dcf => io::ExportTarget::Dcf,
             ExportKind::Eds => io::ExportTarget::Eds,
@@ -169,6 +173,7 @@ impl ExportKind {
     pub fn stack(self) -> Option<Stack> {
         match self {
             ExportKind::C => Some(Stack::CoStack),
+            ExportKind::CUpstream => Some(Stack::Canfestival),
             ExportKind::CanopenNode => Some(Stack::CanopenNode),
             _ => None,
         }
@@ -176,7 +181,7 @@ impl ExportKind {
 
     fn file_name(self, ed: &Editor) -> String {
         match self {
-            ExportKind::C => "ObjDict.c".into(),
+            ExportKind::C | ExportKind::CUpstream => "ObjDict.c".into(),
             ExportKind::CanopenNode => "OD.c".into(),
             ExportKind::Od => "ObjDict.od".into(),
             ExportKind::Dcf => "ObjDict.dcf".into(),
@@ -189,6 +194,7 @@ impl ExportKind {
     fn run(self, ed: &Editor, path: &Path) -> Result<()> {
         match self {
             ExportKind::C => io::export_c(&ed.od, path),
+            ExportKind::CUpstream => io::export_c_upstream(&ed.od, path),
             ExportKind::CanopenNode => io::export_canopennode(&ed.od, path, DEFAULT_NAME),
             ExportKind::Od => io::export_od(&ed.od, path),
             ExportKind::Dcf => io::export_dcf(&ed.od, path),
@@ -439,7 +445,7 @@ impl App {
             "stack",
             "Stack",
             self.ed.od.export.stack.map(Stack::short).unwrap_or(""),
-            FieldKind::Choice(vec!["", "co_stack", "canopennode"]),
+            FieldKind::Choice(vec!["", "co_stack", "canopennode", "canfestival"]),
         );
         stack.hint = "Empty uses co_stack unless a stored project stack is set";
         let mut export = vec![stack];

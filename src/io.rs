@@ -127,6 +127,7 @@ pub fn export_target(
         ExportTarget::C => match od.export.stack.unwrap_or(Stack::CoStack) {
             Stack::CoStack => export_c(od, path),
             Stack::CanopenNode => export_canopennode(od, path, canopennode::DEFAULT_NAME),
+            Stack::Canfestival => export_c_upstream(od, path),
         },
         ExportTarget::Od => export_od(od, path),
         ExportTarget::Dcf => export_dcf(od, path),
@@ -242,6 +243,15 @@ pub fn export_c(od: &ObjectDictionary, path: &Path) -> Result<()> {
     check_values(od)?;
     let header = path.with_extension("h");
     let (c, h) = canfestival::gen_c::generate(od, &file_name(&header)?)?;
+    write(path, c)?;
+    write(&header, h)
+}
+
+/// Upstream CanFestival `<path>` and the matching `.h` next to it.
+pub fn export_c_upstream(od: &ObjectDictionary, path: &Path) -> Result<()> {
+    check_values(od)?;
+    let header = path.with_extension("h");
+    let (c, h) = canfestival::gen_c::generate_upstream(od, &file_name(&header)?)?;
     write(path, c)?;
     write(&header, h)
 }
@@ -379,8 +389,9 @@ mod tests {
 
         let dir = std::env::temp_dir().join(format!("dictator-io-test-{}", std::process::id()));
         type Export = fn(&ObjectDictionary, &Path) -> Result<()>;
-        let exports: [(&str, Export); 7] = [
+        let exports: [(&str, Export); 8] = [
             ("ObjDict.c", export_c),
+            ("ObjDict.c", export_c_upstream),
             ("OD.c", |od, p| {
                 export_canopennode(od, p, canopennode::DEFAULT_NAME)
             }),

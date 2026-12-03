@@ -38,7 +38,8 @@ Usage:
       project, EDS, a CANopenEditor XDD (disabled objects kept, marked) and
       Markdown docs. With no output option, use the project's stored export
       targets, relative to the project. --stack is the stack --c generates for: the
-      project's [export] stack, else co_stack (the CanFestival fork), or canopennode (CANopenNode v4), as
+      project's [export] stack, else co_stack (the CanFestival fork); or canfestival
+      (current upstream CanFestival), or canopennode (CANopenNode v4, as
       --canopennode). --format is the project's format:
       toml (.objdict), xdd (.xdd/.xdc/.xpd), od, dcf or eds; by default it comes
       from the file extension, anything else being toml. --prefix names the
@@ -133,7 +134,7 @@ fn export(args: &[String], check: bool) -> Result<()> {
     let stack = stack.or_else(|| od.export.stack.map(|s| s.short().into()));
     // What --c generates; co_stack, as before --stack, when not given.
     match stack.as_deref().unwrap_or("co_stack") {
-        "co_stack" => {}
+        "co_stack" | "canfestival" => {}
         "canopennode" => {
             for (kind, _) in &mut outputs {
                 if kind == "--c" {
@@ -141,11 +142,7 @@ fn export(args: &[String], check: bool) -> Result<()> {
                 }
             }
         }
-        "canfestival" => bail!(
-            "current upstream CanFestival isn't supported yet (#51); for the co_stack fork use \
-             `--stack co_stack`"
-        ),
-        other => bail!("unknown stack {other} (supported: co_stack, canopennode)"),
+        other => bail!("unknown stack {other} (supported: co_stack, canopennode, canfestival)"),
     }
     if let Some(prefix) = &prefix {
         od.canfestival.node_name = prefix.clone();
@@ -170,6 +167,7 @@ fn export(args: &[String], check: bool) -> Result<()> {
         .unwrap_or_default();
     for (kind, path) in outputs {
         match kind.as_str() {
+            "--c" if stack.as_deref() == Some("canfestival") => io::export_c_upstream(&od, &path)?,
             "--c" => io::export_c(&od, &path)?,
             "--canopennode" => {
                 io::export_canopennode(&od, &path, prefix.as_deref().unwrap_or(DEFAULT_NAME))?

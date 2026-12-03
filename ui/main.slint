@@ -102,6 +102,7 @@ export global App {
     callback save-project-as();
     callback export-again();
     callback export-c();
+    callback export-c-upstream();
     callback export-canopennode();
     callback export-eds();
     callback export-xdd();
@@ -1033,10 +1034,17 @@ export component MainWindow inherits Window {
             Menu {
                 title: "Export";
                 MenuItem {
-                    title: "CanFestival C code…";
+                    title: "CanFestival C code (co_stack)…";
                     shortcut: @keys(Control + Shift + C);
                     activated => {
                         App.export-c();
+                    }
+                }
+
+                MenuItem {
+                    title: "CanFestival C code (upstream)…";
+                    activated => {
+                        App.export-c-upstream();
                     }
                 }
 
@@ -1179,10 +1187,10 @@ export component MainWindow inherits Window {
                             }
                             ComboBox {
                                 width: 280px;
-                                model: ["(not set)", "co_stack", "CANopenNode"];
+                                model: ["(not set)", "co_stack", "CANopenNode", "CanFestival"];
                                 current-index <=> App.export-stack;
                                 selected(value) => {
-                                    App.settings-edited("stack", ["", "co_stack", "canopennode"][self.current-index]);
+                                    App.settings-edited("stack", ["", "co_stack", "canopennode", "canfestival"][self.current-index]);
                                 }
                             }
                         }
