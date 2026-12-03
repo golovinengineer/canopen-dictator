@@ -181,9 +181,11 @@ pub fn parse(xml: &str) -> Result<ObjectDictionary> {
         od.device.granularity = num("granularity").unwrap_or(8) as u8;
         od.device.rpdo_count = num("nrOfRxPDO").unwrap_or(0);
         od.device.tpdo_count = num("nrOfTxPDO").unwrap_or(0);
+        od.device.boot_up_slave = f.attribute("bootUpSlave") == Some("true");
         od.device.lss_slave = f.attribute("layerSettingServiceSlave") == Some("true");
     }
     if let Some(f) = find(&doc, "CANopenMasterFeatures") {
+        od.device.boot_up_master = f.attribute("bootUpMaster") == Some("true");
         od.device.lss_master = f.attribute("layerSettingServiceMaster") == Some("true");
     }
     // <dummy entry="Dummy0005=1" />
@@ -276,6 +278,7 @@ pub fn parse(xml: &str) -> Result<ObjectDictionary> {
             storage_group: op.props.get("CO_storageGroup").cloned().unwrap_or_default(),
             count_label: op.props.get("CO_countLabel").cloned().unwrap_or_default(),
             flags_pdo: op.props.get("CO_flagsPDO").is_some_and(|v| v == "true"),
+            obj_flags: 0,
             subs: Vec::new(),
         };
 
@@ -452,11 +455,14 @@ fn at(index: u16, obj: &Object, s: &SubObject) -> String {
     }
 }
 
-/// What the XDD changes: a DOMAIN's default isn't kept, and an
-/// OCTET_STRING without a default reads back as a DOMAIN.
+/// What the XDD changes: a DOMAIN's default and ObjFlags aren't kept, and
+/// an OCTET_STRING without a default reads back as a DOMAIN.
 pub fn warnings(od: &ObjectDictionary) -> Vec<String> {
     let mut warnings = Vec::new();
     for (index, obj) in &od.objects {
+        if obj.obj_flags != 0 {
+            warnings.push(format!("0x{index:04X}: the XDD doesn't keep ObjFlags"));
+        }
         for s in &obj.subs {
             match s.data_type {
                 DataType::Domain if !s.default.is_empty() => warnings.push(format!(
@@ -755,8 +761,8 @@ pub fn generate(od: &ObjectDictionary, file_name: &str) -> Result<String> {
         </PhysicalLayer>
       </TransportLayers>
       <NetworkManagement>
-        <CANopenGeneralFeatures granularity=\"{}\" nrOfRxPDO=\"{}\" nrOfTxPDO=\"{}\"{} />
-        <CANopenMasterFeatures{} />
+        <CANopenGeneralFeatures granularity=\"{}\" nrOfRxPDO=\"{}\" nrOfTxPDO=\"{}\"{}{} />
+        <CANopenMasterFeatures{}{} />
       </NetworkManagement>
     </ProfileBody>
   </ISO15745Profile>
@@ -765,8 +771,18 @@ pub fn generate(od: &ObjectDictionary, file_name: &str) -> Result<String> {
         d.granularity,
         d.rpdo_count,
         d.tpdo_count,
+        if d.boot_up_slave {
+            " bootUpSlave=\"true\""
+        } else {
+            ""
+        },
         if d.lss_slave {
             " layerSettingServiceSlave=\"true\""
+        } else {
+            ""
+        },
+        if d.boot_up_master {
+            " bootUpMaster=\"true\""
         } else {
             ""
         },

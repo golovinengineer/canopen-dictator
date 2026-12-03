@@ -8,7 +8,14 @@
 //! value (`PDOMapping=1` becomes `optional`), and CANopenEditor writes
 //! `;TPDODetectCos` for VARs only. These come back empty or off.
 //!
-// TODO: CompactSubObj, DCF (ParameterValue, node id, baud rate).
+//! A `CompactSubObj=N` array is expanded as CANopenEditor does: sub 0
+//! `NrOfObjects` (UNSIGNED8, ro, default N) and subs `{name}01`..`{name}N`
+//! with the object's type and access. Unlike CANopenEditor, every sub also
+//! gets the object's DefaultValue, LowLimit, HighLimit and PDOMapping, as
+//! CiA 306 says, and `[{index}Name]` / `[{index}Value]` override names and
+//! defaults.
+//!
+// TODO: DCF (ParameterValue, node id, baud rate).
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -123,12 +130,37 @@ fn object(sections: &HashMap<String, Section>, index: u16) -> Result<Object> {
         g => g.to_string(),
     };
     obj.flags_pdo = num(s, ";tpdodetectcos") == Some(1);
+    obj.obj_flags = num(s, "objflags")
+        .and_then(|f| u32::try_from(f).ok())
+        .unwrap_or(0);
     if kind == ObjectKind::Var {
         obj.subs = vec![sub_object(s, 0, &ctx)?];
         return Ok(obj);
     }
-    if num(s, "compactsubobj").is_some_and(|n| n != 0) {
-        bail!("{ctx}: CompactSubObj is not supported");
+    if let Some(n) = num(s, "compactsubobj").filter(|&n| n != 0 && kind == ObjectKind::Array) {
+        let n = u8::try_from(n).map_err(|_| anyhow!("{ctx}: bad CompactSubObj {n}"))?;
+        let names = sections.get(&format!("{index:04x}name"));
+        let values = sections.get(&format!("{index:04x}value"));
+        let mut nr = SubObject::new(0, "NrOfObjects", DataType::U8, Access::Ro);
+        nr.default = format!("0x{n:02X}");
+        obj.subs = vec![nr];
+        for sub in 1..=n {
+            let key = sub.to_string();
+            let mut ss = s.clone();
+            ss.insert(
+                "parametername".into(),
+                names
+                    .and_then(|m| m.get(&key))
+                    .cloned()
+                    .unwrap_or_else(|| format!("{}{sub:02}", obj.name)),
+            );
+            if let Some(v) = values.and_then(|m| m.get(&key)) {
+                ss.insert("defaultvalue".into(), v.clone());
+            }
+            obj.subs
+                .push(sub_object(&ss, sub, &format!("{ctx} sub 0x{sub:02X}"))?);
+        }
+        return Ok(obj);
     }
     let prefix = format!("{index:04x}sub");
     obj.subs.clear();
@@ -166,6 +198,8 @@ pub fn parse(eds: &str) -> Result<ObjectDictionary> {
     od.device.rpdo_count = num(d, "nrofrxpdo").unwrap_or(0) as u16;
     od.device.tpdo_count = num(d, "nroftxpdo").unwrap_or(0) as u16;
     od.device.lss_slave = num(d, "lss_supported") == Some(1);
+    od.device.boot_up_master = num(d, "simplebootupmaster") == Some(1);
+    od.device.boot_up_slave = num(d, "simplebootupslave") == Some(1);
     for key in d.keys() {
         if let Some(rate) = key.strip_prefix("baudrate_").and_then(|r| r.parse().ok())
             && num(d, key) == Some(1)

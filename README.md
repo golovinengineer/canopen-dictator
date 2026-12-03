@@ -82,7 +82,7 @@ Dictator aims to be one editor for all of them:
 | CanFestival `.dcf` | ✓ | ✓ | opens in current upstream CanFestival `objdictedit` |
 | CanFestival C (`.c` + `.h`) | | ✓ | for co_stack or current upstream CanFestival; token-identical to their `gen_cfile`, except where that isn't valid C |
 | CANopenNode v4 C (`OD.c` + `OD.h`) | | ✓ | token-identical to CANopenEditor's |
-| EDS | ✓ | ✓ | CANopenEditor's layout |
+| EDS | ✓ | ✓ | CANopenEditor's layout; `CompactSubObj` arrays are imported expanded |
 | DCF (CiA 306) | ✓ | ✓ | CANopenEditor's layout; the EDS with the node id, node name, lowest baud rate and `$NODEID` evaluated as configured values; imported as an EDS, without them |
 | Markdown documentation | | ✓ | CANopenEditor's layout |
 
@@ -343,8 +343,9 @@ rate) and a
 `ParameterValue` for every `DefaultValue`, `$NODEID` evaluated for that node
 id. `--xdd` writes a CANopenEditor XDD with every object, disabled ones
 marked as such (CanFestival settings, callbacks and save flags have no place
-in it); it warns about a DOMAIN's default, which the XDD doesn't keep, and
-an OCTET_STRING without a default, which reads back as a DOMAIN. `--stack` is the stack `--c` generates for: the project's `[export]` stack, else `co_stack`, the CanFestival fork; or
+in it); it warns about a DOMAIN's default and an object's ObjFlags, which
+the XDD doesn't keep, and an OCTET_STRING without a default, which reads
+back as a DOMAIN. `--stack` is the stack `--c` generates for: the project's `[export]` stack, else `co_stack`, the CanFestival fork; or
 `canfestival`, current upstream CanFestival; or `canopennode`, the same as
 `--canopennode`. `--format` (`toml` for a `.objdict`
 project, `xdd` for `.xdd`/`.xdc`/`.xpd`, `od`, `dcf` or `eds`) says what the input
@@ -591,6 +592,11 @@ sub = [
   explicitly.
 - Defaults and limits are strings, so `0x22000508` and `$NODEID+0x180` stay
   as you typed them.
+- `[device]` may also set `lss_slave`, `lss_master`, `boot_up_slave` and
+  `boot_up_master` (EDS `SimpleBootUpSlave` / `SimpleBootUpMaster`) to
+  `true`; an object may set `obj_flags` (EDS `ObjFlags`). They are written
+  only when set, and the boot-up flags and `obj_flags` make the file
+  format 2, which Dictator 0.5 refuses rather than dropping them.
 - `node_name` prefixes the generated C names (`<name>_Data`, …), so the C
   export needs it to be a C identifier.
 - `[export] stack` is what `c` is generated for: `co_stack`, `canfestival`

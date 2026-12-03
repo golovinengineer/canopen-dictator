@@ -131,6 +131,20 @@ fn edits_canopennode_object_fields() {
 }
 
 #[test]
+fn edits_obj_flags() {
+    let mut ed = fresh();
+    ed.edit_object("obj_flags", "0x3").unwrap();
+    assert_eq!(ed.selected_object().unwrap().1.obj_flags, 3);
+    ed.edit_object("obj_flags", "2").unwrap();
+    assert_eq!(ed.selected_object().unwrap().1.obj_flags, 2);
+    assert!(ed.edit_object("obj_flags", "-1").is_err());
+    assert!(ed.edit_object("obj_flags", "x").is_err());
+    assert_eq!(ed.selected_object().unwrap().1.obj_flags, 2);
+    ed.edit_object("obj_flags", "").unwrap();
+    assert_eq!(ed.selected_object().unwrap().1.obj_flags, 0);
+}
+
+#[test]
 fn edits_minimum_string_length() {
     let mut ed = fresh();
     ed.edit_sub("type", "VISIBLE_STRING").unwrap();
@@ -165,6 +179,18 @@ fn edits_lss_settings() {
     assert!(ed.od.device.lss_slave);
     assert!(ed.od.device.lss_master);
     assert!(ed.dirty());
+}
+
+#[test]
+fn edits_boot_up_settings() {
+    let mut ed = fresh();
+    ed.edit_setting("boot_up_slave", "true").unwrap();
+    ed.edit_setting("boot_up_master", "true").unwrap();
+    assert!(ed.od.device.boot_up_slave);
+    assert!(ed.od.device.boot_up_master);
+    assert!(ed.dirty());
+    ed.edit_setting("boot_up_master", "false").unwrap();
+    assert!(!ed.od.device.boot_up_master);
 }
 
 #[test]

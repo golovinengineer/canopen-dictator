@@ -226,6 +226,7 @@ impl Gui {
         app.set_obj_storage_group(obj.storage_group.as_str().into());
         app.set_obj_count_label(obj.count_label.as_str().into());
         app.set_obj_flags_pdo(obj.flags_pdo);
+        app.set_obj_objflags(obj.obj_flags.to_string().into());
         app.set_obj_description(obj.description.as_str().into());
         app.set_obj_note(object_note(index).into());
         self.subs
@@ -273,6 +274,8 @@ impl Gui {
         let app = self.app();
         app.set_lss_slave(d.lss_slave);
         app.set_lss_master(d.lss_master);
+        app.set_boot_up_slave(d.boot_up_slave);
+        app.set_boot_up_master(d.boot_up_master);
         app.set_dummy_usage(ModelRc::new(VecModel::from(
             (1..=7u16)
                 .map(|t| d.dummy_usage.contains(&t))

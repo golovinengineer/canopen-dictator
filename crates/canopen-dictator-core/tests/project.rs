@@ -35,6 +35,22 @@ fn export_setup_round_trips() {
 }
 
 #[test]
+fn boot_up_flags_and_obj_flags_round_trip() {
+    let mut od = common::sample_project();
+    od.device.boot_up_master = true;
+    od.device.boot_up_slave = true;
+    od.objects.get_mut(&0x2005).unwrap().obj_flags = 3;
+    let text = project::to_toml(&od);
+    assert!(text.contains("boot_up_master = true\nboot_up_slave = true\n"));
+    assert!(text.contains("obj_flags = 3\n"));
+    assert!(text.starts_with("format = 2\n"));
+    assert_eq!(project::from_toml(&text).unwrap(), od);
+    let plain = project::to_toml(&common::sample_project());
+    assert!(!plain.contains("boot_up_") && !plain.contains("obj_flags"));
+    assert!(plain.starts_with("format = 1\n"));
+}
+
+#[test]
 fn empty_export_setup_is_omitted() {
     let text = project::to_toml(&common::sample_project());
     assert!(!text.contains("\n[export]\n"));
@@ -103,9 +119,9 @@ fn value_problems_name_each_value_that_wont_export() {
 fn format_key_is_checked() {
     let err = |format: &str| project::from_toml(format).unwrap_err().to_string();
     assert_eq!(
-        err("format = 2"),
+        err("format = 3"),
         format!(
-            "project format 2 needs a newer Dictator; {} reads formats up to 1, so update it \
+            "project format 3 needs a newer Dictator; {} reads formats up to 2, so update it \
              (in CI, the GitHub Action's tag or `version` input, or `DICTATOR_VERSION` in the \
              GitLab example)",
             env!("CARGO_PKG_VERSION")

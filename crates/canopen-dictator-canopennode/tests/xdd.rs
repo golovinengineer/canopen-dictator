@@ -228,6 +228,22 @@ fn xdd_export_round_trips_the_rest() {
     assert_round_trip(&od, "example.xdd");
 }
 
+/// Attributes in CANopenEditor's order (its re-export of example.xdd with
+/// all four set).
+#[test]
+fn boot_up_flags_round_trip() {
+    let mut od = sample_xdd();
+    od.device.boot_up_slave = true;
+    od.device.boot_up_master = true;
+    od.device.lss_master = true;
+    let text = assert_round_trip(&od, "example.xdd");
+    assert!(text.contains(
+        "<CANopenGeneralFeatures granularity=\"8\" nrOfRxPDO=\"4\" nrOfTxPDO=\"4\" \
+         bootUpSlave=\"true\" layerSettingServiceSlave=\"true\" />\n        \
+         <CANopenMasterFeatures bootUpMaster=\"true\" layerSettingServiceMaster=\"true\" />"
+    ));
+}
+
 /// Control characters XML 1.0 can't carry stop the export; a DOMAIN default
 /// and an OCTET_STRING without one give warnings.
 #[test]
@@ -256,5 +272,12 @@ fn xdd_export_refuses_control_characters_and_warns() {
             "0x200C: an OCTET_STRING without a default reads back from the XDD as a DOMAIN",
             "0x200E: the XDD doesn't keep a DOMAIN's default"
         ]
+    );
+
+    let mut od = sample_xdd();
+    od.objects.get_mut(&0x2100).unwrap().obj_flags = 1;
+    assert_eq!(
+        xdd::warnings(&od),
+        ["0x2100: the XDD doesn't keep ObjFlags"]
     );
 }

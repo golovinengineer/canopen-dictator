@@ -45,7 +45,7 @@ use toml::{Table, Value};
 use crate::model::*;
 
 /// When to raise it: docs/ARCHITECTURE.md, "Project file format".
-pub const FORMAT_VERSION: i64 = 1;
+pub const FORMAT_VERSION: i64 = 2;
 pub const EXTENSION: &str = "objdict";
 
 pub fn load(path: &Path) -> Result<ObjectDictionary> {
@@ -138,7 +138,15 @@ fn sub_fields(s: &SubObject, with_sub: bool, with_name: bool) -> Vec<(&'static s
 pub fn to_toml(od: &ObjectDictionary) -> String {
     let mut o = String::new();
     let d = &od.device;
-    let _ = writeln!(o, "format = {FORMAT_VERSION}\n");
+    // Format 2 added the boot-up flags and obj_flags; files without them stay
+    // readable by format-1 builds.
+    let format =
+        if d.boot_up_master || d.boot_up_slave || od.objects.values().any(|o| o.obj_flags != 0) {
+            2
+        } else {
+            1
+        };
+    let _ = writeln!(o, "format = {format}\n");
     let _ = writeln!(o, "[device]");
     let _ = writeln!(o, "vendor_name = {}", quote(&d.vendor_name));
     let _ = writeln!(o, "vendor_id = {}", quote(&d.vendor_id));
@@ -158,6 +166,12 @@ pub fn to_toml(od: &ObjectDictionary) -> String {
     }
     if d.lss_master {
         let _ = writeln!(o, "lss_master = true");
+    }
+    if d.boot_up_master {
+        let _ = writeln!(o, "boot_up_master = true");
+    }
+    if d.boot_up_slave {
+        let _ = writeln!(o, "boot_up_slave = true");
     }
     if !d.dummy_usage.is_empty() {
         let dummies: Vec<String> = d.dummy_usage.iter().map(|t| t.to_string()).collect();
@@ -218,6 +232,9 @@ pub fn to_toml(od: &ObjectDictionary) -> String {
         }
         if obj.flags_pdo {
             let _ = writeln!(o, "flags_pdo = true");
+        }
+        if obj.obj_flags != 0 {
+            let _ = writeln!(o, "obj_flags = {}", obj.obj_flags);
         }
         if !obj.description.is_empty() {
             let _ = writeln!(o, "description = {}", quote_text(&obj.description));
@@ -312,7 +329,7 @@ pub fn from_toml(text: &str) -> Result<ObjectDictionary> {
     // Multi-line strings would keep the \r of CRLF line endings.
     let root: Table = text.replace("\r\n", "\n").parse()?;
     match root.get("format") {
-        Some(Value::Integer(FORMAT_VERSION)) => {}
+        Some(Value::Integer(1..=FORMAT_VERSION)) => {}
         Some(Value::Integer(v)) if *v > FORMAT_VERSION => bail!(
             "project format {v} needs a newer Dictator; {} reads formats up to {FORMAT_VERSION}, \
              so update it (in CI, the GitHub Action's tag or `version` input, or \
@@ -354,6 +371,8 @@ pub fn from_toml(text: &str) -> Result<ObjectDictionary> {
         tpdo_count: get_int(d, "tpdo_count").unwrap_or(0) as u16,
         lss_slave: get_bool(d, "lss_slave"),
         lss_master: get_bool(d, "lss_master"),
+        boot_up_master: get_bool(d, "boot_up_master"),
+        boot_up_slave: get_bool(d, "boot_up_slave"),
         dummy_usage: d
             .get("dummy_usage")
             .and_then(Value::as_array)
@@ -428,6 +447,7 @@ pub fn from_toml(text: &str) -> Result<ObjectDictionary> {
             storage_group: get_str(t, "storage_group"),
             count_label: get_str(t, "count_label"),
             flags_pdo: get_bool(t, "flags_pdo"),
+            obj_flags: get_int(t, "obj_flags").unwrap_or(0) as u32,
             subs: Vec::new(),
         };
         if kind == ObjectKind::Var {
