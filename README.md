@@ -83,6 +83,7 @@ Dictator aims to be one editor for all of them:
 | CanFestival C (`.c` + `.h`) | | ✓ | for co_stack or current upstream CanFestival; token-identical to their `gen_cfile`, except where that isn't valid C |
 | CANopenNode v4 C (`OD.c` + `OD.h`) | | ✓ | token-identical to CANopenEditor's |
 | EDS | ✓ | ✓ | CANopenEditor's layout |
+| DCF (CiA 306) | ✓ | ✓ | CANopenEditor's layout; the EDS with the node id, node name, lowest baud rate and `$NODEID` evaluated as configured values; imported as an EDS, without them |
 | Markdown documentation | | ✓ | CANopenEditor's layout |
 
 The project file is TOML under its own extension. To keep TOML highlighting,
@@ -313,7 +314,7 @@ Press `?` in the app for this list.
 | `N` | fill in CANopenNode count labels and storage groups |
 | `Ctrl-S` | save (asks for a file name the first time) |
 | `Ctrl-O` / `Ctrl-N` | open a project or import `.xdd` / `.eds` / `.od` / `.dcf` / new project |
-| `x` | export CanFestival or CANopenNode C, `.od`, `.dcf`, EDS, XDD or Markdown |
+| `x` | export CanFestival or CANopenNode C, `.od`, `.dcf`, EDS, DCF (CiA 306), XDD or Markdown |
 | `q` `Ctrl-C` | quit (asks about unsaved changes) |
 
 Text fields take readline keys: `Ctrl-A`/`Ctrl-E` to jump to the start or
@@ -323,7 +324,7 @@ complete paths with `Tab` and expand `~`.
 ## Command line
 
 ```
-dictator export PROJECT [--format FORMAT] [--c FILE.c] [--stack STACK] [--canopennode FILE.c] [--od FILE.od] [--dcf FILE.dcf] [--eds FILE.eds] [--xdd FILE.xdd] [--md FILE.md] [--prefix NAME] [--strict]
+dictator export PROJECT [--format FORMAT] [--c FILE.c] [--stack STACK] [--canopennode FILE.c] [--od FILE.od] [--dcf FILE.dcf] [--eds FILE.eds] [--cia-dcf FILE.dcf] [--xdd FILE.xdd] [--md FILE.md] [--prefix NAME] [--strict]
 dictator check PROJECT [--format FORMAT] [--strict]
 dictator import FILE.xdd|FILE.eds|FILE.od|FILE.dcf OUT.objdict [--format FORMAT]
 dictator canopennode-defaults PROJECT
@@ -336,7 +337,11 @@ dictator --version
 the project's `[export]` paths, resolved relative to the project file. Explicit
 output flags ignore the stored paths. `--c` and
 `--canopennode` (CANopenNode v4) write the matching `.h` next to the
-`.c`. `--xdd` writes a CANopenEditor XDD with every object, disabled ones
+`.c`. `--cia-dcf` writes a CiA 306 DCF: the EDS with `[DeviceComissioning]`
+(the CanFestival `node_id`, 0 unless set, and `node_name`, the lowest baud
+rate) and a
+`ParameterValue` for every `DefaultValue`, `$NODEID` evaluated for that node
+id. `--xdd` writes a CANopenEditor XDD with every object, disabled ones
 marked as such (CanFestival settings, callbacks and save flags have no place
 in it); it warns about a DOMAIN's default, which the XDD doesn't keep, and
 an OCTET_STRING without a default, which reads back as a DOMAIN. `--stack` is the stack `--c` generates for: the project's `[export]` stack, else `co_stack`, the CanFestival fork; or
@@ -344,12 +349,13 @@ an OCTET_STRING without a default, which reads back as a DOMAIN. `--stack` is th
 `--canopennode`. `--format` (`toml` for a `.objdict`
 project, `xdd` for `.xdd`/`.xdc`/`.xpd`, `od`, `dcf` or `eds`) says what the input
 file is, for `export`, `check` and `import`; without it the file extension
-decides, and anything not listed opens as a project. `--prefix` names the C symbols of that export: it replaces the
+decides, and anything not listed opens as a project; a `.dcf` without
+`[CanFestival…]` sections is a CiA 306 DCF and opens as `eds`. `--prefix` names the C symbols of that export: it replaces the
 project's `node_name`, so the CanFestival names become `NAME_Data`, … (and
 the `.od`/`.dcf` gets that node name), and it is the CANopenNode object dictionary
 name, so `NAME_RAM`, `NAME_ENTRY_H1000`, … (`OD_RAM`, … without
 `--prefix`), for several dictionaries in one firmware (`CO_MULTIPLE_OD`).
-The `.dcf` files are read by the CanFestival importer, which is stricter than the EDS importer: SubNumber is required and CompactSubObj is unsupported.
+The `.dcf` files with CanFestival sections are read by the CanFestival importer, which is stricter than the EDS importer: SubNumber is required and CompactSubObj is unsupported.
 Importing a `.od` or `.dcf` can give warnings about what could not be carried over,
 and `--canopennode` warns about count labels that differ from
 CANopenNode's table of them (`doc/objectDictionary.md`) and about a missing
@@ -468,12 +474,13 @@ dictionary as part of the firmware build, so only the project file is
 committed:
 
 ```cmake
-find_package(Dictator 0.5 REQUIRED)  # or include(path/to/Dictator.cmake)
+find_package(Dictator 0.6 REQUIRED)  # or include(path/to/Dictator.cmake)
 dictator_add_object_dictionary(od
     PROJECT  ${CMAKE_CURRENT_SOURCE_DIR}/device.objdict  # or .xdd / .eds / .od / .dcf
     STACK    co_stack          # or canfestival, canopennode
     LINK     canfestival       # your target that provides the stack's headers
     EDS      device.eds        # optional, built by `od_docs`
+    CIA_DCF  device-cia.dcf    # optional, CiA 306, built by `od_docs`
     XDD      device.xdd        # optional, built by `od_docs`
     MARKDOWN device.md)        # optional, built by `od_docs`
 target_link_libraries(firmware PRIVATE od)
@@ -482,10 +489,10 @@ target_link_libraries(firmware PRIVATE od)
 `od` is a static library built from `<build>/od/ObjDict.c`; linking it makes
 `#include "ObjDict.h"` work and brings the `LINK` targets along. The code is
 regenerated only when the project file or the `dictator` binary changes,
-always with `--strict`. `EDS`, `XDD` and `MARKDOWN` paths are relative to
+always with `--strict`. `EDS`, `CIA_DCF` (`--cia-dcf`), `XDD` and `MARKDOWN` paths are relative to
 the current build directory; `cmake --build build --target od_docs` writes
 them.
-`FORMAT toml|xdd|od|eds` (`--format`) says what `PROJECT` is when its
+`FORMAT toml|xdd|od|dcf|eds` (`--format`) says what `PROJECT` is when its
 extension doesn't.
 
 `STACK` is `co_stack` (`--c`), `canfestival` (current upstream CanFestival,
@@ -587,7 +594,9 @@ sub = [
 - `node_name` prefixes the generated C names (`<name>_Data`, …), so the C
   export needs it to be a C identifier.
 - `[export] stack` is what `c` is generated for: `co_stack`, `canfestival`
-  (current upstream CanFestival) or `canopennode`.
+  (current upstream CanFestival) or `canopennode`. The other `[export]` keys
+  are the stored output paths: `c`, `od`, `dcf` (CanFestival), `eds`,
+  `cia_dcf` (CiA 306 DCF), `md` and `xdd`.
 
 The format is documented at the top of
 [`crates/canopen-dictator-core/src/project.rs`](crates/canopen-dictator-core/src/project.rs),
@@ -640,7 +649,7 @@ cargo run -- --gui path/to/project    # the window (a plain `cargo run` in a ter
 | Crate | Contents | Licence |
 | --- | --- | --- |
 | `canopen-dictator` (repository root) | GUI, terminal UI and command line (the `dictator` binary) | MIT OR Apache-2.0 |
-| `crates/canopen-dictator-core` | model, project file, editing session, EDS import, EDS and Markdown export | MIT OR Apache-2.0 |
+| `crates/canopen-dictator-core` | model, project file, editing session, EDS import, EDS, DCF and Markdown export | MIT OR Apache-2.0 |
 | `crates/canopen-dictator-canopennode` | CANopenNode and CANopenEditor formats: XDD import and export, CANopenNode v4 `OD.c`/`OD.h` | MIT OR Apache-2.0 |
 | `crates/canopen-dictator-canfestival` | CanFestival C generator, `.od`/`.dcf` import and export, a port of CanFestival `objdictgen` | LGPL-2.1-or-later |
 
@@ -688,4 +697,4 @@ The GUI uses [Slint](https://slint.dev) under the Slint Royalty-free License
 condition.
 
 The authors of Dictator place no licence conditions on the files you
-generate with it (C, `.od`, `.dcf`, EDS, XDD, Markdown).
+generate with it (C, `.od`, `.dcf`, EDS, DCF, XDD, Markdown).

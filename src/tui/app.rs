@@ -117,18 +117,20 @@ pub enum ExportKind {
     Od,
     Dcf,
     Eds,
+    CiaDcf,
     Xdd,
     Markdown,
 }
 
 impl ExportKind {
-    pub const ALL: [ExportKind; 8] = [
+    pub const ALL: [ExportKind; 9] = [
         ExportKind::C,
         ExportKind::CUpstream,
         ExportKind::CanopenNode,
         ExportKind::Od,
         ExportKind::Dcf,
         ExportKind::Eds,
+        ExportKind::CiaDcf,
         ExportKind::Xdd,
         ExportKind::Markdown,
     ];
@@ -141,6 +143,7 @@ impl ExportKind {
             ExportKind::Od => 'o',
             ExportKind::Dcf => 'd',
             ExportKind::Eds => 'e',
+            ExportKind::CiaDcf => 'i',
             ExportKind::Xdd => 'x',
             ExportKind::Markdown => 'm',
         }
@@ -154,6 +157,7 @@ impl ExportKind {
             ExportKind::Od => "CanFestival project (.od)",
             ExportKind::Dcf => "CanFestival project (.dcf)",
             ExportKind::Eds => "EDS",
+            ExportKind::CiaDcf => "DCF (CiA 306)",
             ExportKind::Xdd => "CANopenEditor XDD",
             ExportKind::Markdown => "Markdown documentation",
         }
@@ -165,6 +169,7 @@ impl ExportKind {
             ExportKind::Od => io::ExportTarget::Od,
             ExportKind::Dcf => io::ExportTarget::Dcf,
             ExportKind::Eds => io::ExportTarget::Eds,
+            ExportKind::CiaDcf => io::ExportTarget::CiaDcf,
             ExportKind::Xdd => io::ExportTarget::Xdd,
             ExportKind::Markdown => io::ExportTarget::Markdown,
         }
@@ -186,6 +191,7 @@ impl ExportKind {
             ExportKind::Od => "ObjDict.od".into(),
             ExportKind::Dcf => "ObjDict.dcf".into(),
             ExportKind::Eds => format!("{}.eds", ed.project_stem()),
+            ExportKind::CiaDcf => format!("{}.dcf", ed.project_stem()),
             ExportKind::Xdd => format!("{}.xdd", ed.project_stem()),
             ExportKind::Markdown => format!("{}.md", ed.project_stem()),
         }
@@ -199,6 +205,7 @@ impl ExportKind {
             ExportKind::Od => io::export_od(&ed.od, path),
             ExportKind::Dcf => io::export_dcf(&ed.od, path),
             ExportKind::Eds => io::export_eds(&ed.od, path),
+            ExportKind::CiaDcf => io::export_cia_dcf(&ed.od, path),
             ExportKind::Xdd => io::export_xdd(&ed.od, path),
             ExportKind::Markdown => io::export_markdown(&ed.od, path, ed.file_label()),
         }
@@ -454,6 +461,7 @@ impl App {
             (io::ExportTarget::Od, &self.ed.od.export.od),
             (io::ExportTarget::Dcf, &self.ed.od.export.dcf),
             (io::ExportTarget::Eds, &self.ed.od.export.eds),
+            (io::ExportTarget::CiaDcf, &self.ed.od.export.cia_dcf),
             (io::ExportTarget::Markdown, &self.ed.od.export.md),
             (io::ExportTarget::Xdd, &self.ed.od.export.xdd),
         ] {

@@ -26,6 +26,53 @@ fn eds_matches_canopeneditor_export() {
 }
 
 #[test]
+fn dcf_matches_canopeneditor_export_but_for_the_values() {
+    let mut od = common::sample_project();
+    od.canfestival.node_id = 5;
+    let ours = eds::generate_dcf(&od, "example-cia.dcf");
+    // CANopenEditor leaves these empty or 0: the XDD has no configured values.
+    let masked = |text: &str| -> Vec<String> {
+        stable(text)
+            .into_iter()
+            .map(|l| match l.split_once('=') {
+                Some((k, _))
+                    if ["ParameterValue", "NodeID", "NodeName", "Baudrate"].contains(&k) =>
+                {
+                    format!("{k}=")
+                }
+                _ => l.to_string(),
+            })
+            .collect()
+    };
+    let (a, b) = (
+        masked(&ours),
+        masked(&common::read_asset("example-cia.dcf")),
+    );
+    for (n, (x, y)) in a.iter().zip(b.iter()).enumerate() {
+        assert_eq!(x, y, "first difference at filtered line {}", n + 1);
+    }
+    assert_eq!(a.len(), b.len());
+
+    let after = |section: &str, key: &str| {
+        let start = ours.find(&format!("\n[{section}]\n")).unwrap();
+        let line = ours[start..].lines().find(|l| l.starts_with(key)).unwrap();
+        line[key.len()..].to_string()
+    };
+    assert_eq!(after("DeviceComissioning", "NodeID="), "5");
+    assert_eq!(after("DeviceComissioning", "NodeName="), "ExampleDevice");
+    assert_eq!(after("DeviceComissioning", "Baudrate="), "125");
+    assert_eq!(after("1800sub1", "ParameterValue="), "0x00000185");
+    assert_eq!(after("1018sub1", "ParameterValue="), "0x00000000");
+    assert_eq!(after("200D", "ParameterValue="), "");
+    assert_eq!(after("1008", "ParameterValue="), "Example Device");
+
+    // A result too big for the type keeps the formula.
+    od.objects.get_mut(&0x2005).unwrap().subs[0].default = "$NODEID+0xFF".into();
+    let ours = eds::generate_dcf(&od, "example-cia.dcf");
+    assert!(ours.contains("DefaultValue=$NODEID+0xFF\nParameterValue=$NODEID+0xFF\n"));
+}
+
+#[test]
 fn eds_import_matches_project_and_exports_back() {
     let od = canopen_dictator_core::eds::load(&common::asset("example.eds")).unwrap();
 

@@ -188,7 +188,7 @@ fn export_uses_and_overrides_project_setup() {
     let marker = text.find("\n[object.").unwrap();
     text.insert_str(
         marker,
-        "\n[export]\nstack = \"canopennode\"\nc = \"gen/OD.c\"\neds = \"out.eds\"\n",
+        "\n[export]\nstack = \"canopennode\"\nc = \"gen/OD.c\"\neds = \"out.eds\"\ncia_dcf = \"out.dcf\"\n",
     );
     std::fs::write(&project, text).unwrap();
 
@@ -203,6 +203,7 @@ fn export_uses_and_overrides_project_setup() {
     assert!(dir.join("gen/OD.c").exists());
     assert!(dir.join("gen/OD.h").exists());
     assert!(dir.join("out.eds").exists());
+    assert!(dir.join("out.dcf").exists());
     assert!(
         std::fs::read_to_string(dir.join("gen/OD.c"))
             .unwrap()

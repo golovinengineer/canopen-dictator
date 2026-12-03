@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! EDS export (CiA 306), laid out the way CANopenEditor writes it so the
-//! output can be diffed against files produced by that tool.
+//! EDS and DCF export (CiA 306), laid out the way CANopenEditor writes them
+//! so the output can be diffed against files produced by that tool.
 //!
-// TODO: DCF export (ParameterValue, node id, baud rate).
 // TODO: CompactSubObj, ObjFlags, boot-up flags (written as 0 for now).
 
 use std::fmt::Write as _;
@@ -41,7 +40,8 @@ fn id_number(s: &str) -> String {
     v.unwrap_or(0).to_string()
 }
 
-fn write_value(o: &mut String, s: &SubObject) {
+/// `dcf` is the node id when writing a DCF.
+fn write_value(o: &mut String, s: &SubObject, dcf: Option<u8>) {
     let _ = writeln!(o, "DataType=0x{:04X}", s.data_type.cia_index());
     let _ = writeln!(o, "AccessType={}", s.access.short());
     if !s.max.is_empty() {
@@ -50,17 +50,40 @@ fn write_value(o: &mut String, s: &SubObject) {
     if !s.min.is_empty() {
         let _ = writeln!(o, "LowLimit={}", s.min);
     }
-    if s.data_type == DataType::OctetString {
+    let default: String = if s.data_type == DataType::OctetString {
         // CANopenEditor writes the hex bytes without separators.
-        let packed: String = s.default.split_whitespace().collect();
-        let _ = writeln!(o, "DefaultValue={packed}");
+        s.default.split_whitespace().collect()
     } else {
-        let _ = writeln!(o, "DefaultValue={}", s.default);
+        s.default.clone()
+    };
+    let _ = writeln!(o, "DefaultValue={default}");
+    if let Some(id) = dcf {
+        // `$NODEID` and `$NODEID+offset` (all check_value admits) evaluated;
+        // the formula is kept when the result doesn't fit the type.
+        let upper = default.trim().to_uppercase();
+        let value = match (s.data_type.int_range(), upper.strip_prefix("$NODEID")) {
+            (Some((_, max)), Some(rest)) => {
+                let v = id as i128
+                    + rest
+                        .trim()
+                        .strip_prefix('+')
+                        .and_then(parse_int)
+                        .unwrap_or(0);
+                let w = format!("{max:X}").len();
+                if v <= max {
+                    format!("0x{v:0w$X}")
+                } else {
+                    default.clone()
+                }
+            }
+            _ => default.clone(),
+        };
+        let _ = writeln!(o, "ParameterValue={value}");
     }
     let _ = writeln!(o, "PDOMapping={}", (s.pdo != PdoMapping::No) as u8);
 }
 
-fn write_object(o: &mut String, index: u16, obj: &Object) {
+fn write_object(o: &mut String, index: u16, obj: &Object, dcf: Option<u8>) {
     let storage = if obj.storage_group.is_empty() {
         "RAM"
     } else {
@@ -68,11 +91,14 @@ fn write_object(o: &mut String, index: u16, obj: &Object) {
     };
     let _ = writeln!(o, "[{index:04X}]");
     let _ = writeln!(o, "ParameterName={}", obj.name);
+    if dcf.is_some() {
+        let _ = writeln!(o, "Denotation=");
+    }
     let _ = writeln!(o, "ObjectType=0x{:X}", obj.kind.code());
     let _ = writeln!(o, ";StorageLocation={storage}");
     if obj.kind == ObjectKind::Var {
         if let Some(s) = obj.subs.first() {
-            write_value(o, s);
+            write_value(o, s, dcf);
         }
         // Written for a VAR only, as CANopenEditor does.
         if obj.flags_pdo {
@@ -86,15 +112,18 @@ fn write_object(o: &mut String, index: u16, obj: &Object) {
     for s in &obj.subs {
         let _ = writeln!(o, "[{index:04X}sub{:X}]", s.sub);
         let _ = writeln!(o, "ParameterName={}", s.name);
+        if dcf.is_some() {
+            let _ = writeln!(o, "Denotation=");
+        }
         let _ = writeln!(o, "ObjectType=0x7");
         // CANopenEditor reports the storage group on the object only.
         let _ = writeln!(o, ";StorageLocation=RAM");
-        write_value(o, s);
+        write_value(o, s, dcf);
         o.push('\n');
     }
 }
 
-fn write_group(o: &mut String, title: &str, objects: &[(u16, &Object)]) {
+fn write_group(o: &mut String, title: &str, objects: &[(u16, &Object)], dcf: Option<u8>) {
     let _ = writeln!(o, "[{title}]");
     let _ = writeln!(o, "SupportedObjects={}", objects.len());
     for (n, (index, _)) in objects.iter().enumerate() {
@@ -102,11 +131,21 @@ fn write_group(o: &mut String, title: &str, objects: &[(u16, &Object)]) {
     }
     o.push('\n');
     for (index, obj) in objects {
-        write_object(o, *index, obj);
+        write_object(o, *index, obj, dcf);
     }
 }
 
 pub fn generate(od: &ObjectDictionary, file_name: &str) -> String {
+    write_file(od, file_name, None)
+}
+
+/// A DCF: the EDS with the project's node id, node name, lowest baud rate
+/// and `$NODEID` evaluated defaults as the configured values.
+pub fn generate_dcf(od: &ObjectDictionary, file_name: &str) -> String {
+    write_file(od, file_name, Some(od.canfestival.node_id))
+}
+
+fn write_file(od: &ObjectDictionary, file_name: &str, dcf: Option<u8>) -> String {
     let d = &od.device;
     let (time, date) = eds_time(&d.created);
     let mut o = String::new();
@@ -151,6 +190,15 @@ pub fn generate(od: &ObjectDictionary, file_name: &str) -> String {
         let _ = writeln!(o, "Dummy{i:04}={}", d.dummy_usage.contains(&i) as u8);
     }
     let _ = writeln!(o, "\n[Comments]\nLines=0\n");
+    if let Some(id) = dcf {
+        let _ = writeln!(
+            o,
+            "[DeviceComissioning]\nNodeID={id}\nNodeName={}\nBaudrate={}\nNetNumber=0\n\
+             NetworkName=\nCANopenManager=0\nLSS_SerialNumber=0\n",
+            od.canfestival.node_name,
+            d.baud_rates.iter().min().unwrap_or(&0)
+        );
+    }
 
     let mut mandatory = Vec::new();
     let mut optional = Vec::new();
@@ -162,8 +210,8 @@ pub fn generate(od: &ObjectDictionary, file_name: &str) -> String {
             _ => optional.push((index, obj)),
         }
     }
-    write_group(&mut o, "MandatoryObjects", &mandatory);
-    write_group(&mut o, "OptionalObjects", &optional);
-    write_group(&mut o, "ManufacturerObjects", &manufacturer);
+    write_group(&mut o, "MandatoryObjects", &mandatory, dcf);
+    write_group(&mut o, "OptionalObjects", &optional, dcf);
+    write_group(&mut o, "ManufacturerObjects", &manufacturer, dcf);
     o
 }

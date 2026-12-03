@@ -23,12 +23,13 @@ fn export_setup_round_trips() {
         od: "generated/device.od".into(),
         dcf: "generated/device.dcf".into(),
         eds: "generated/device.eds".into(),
+        cia_dcf: "generated/device-cia.dcf".into(),
         md: "docs/device.md".into(),
         xdd: "generated/device.xdd".into(),
     };
     let text = project::to_toml(&od);
     assert!(text.contains(
-        "[export]\nstack = \"canopennode\"\nc = \"generated/OD.c\"\nod = \"generated/device.od\"\ndcf = \"generated/device.dcf\"\neds = \"generated/device.eds\"\nmd = \"docs/device.md\"\nxdd = \"generated/device.xdd\"\n"
+        "[export]\nstack = \"canopennode\"\nc = \"generated/OD.c\"\nod = \"generated/device.od\"\ndcf = \"generated/device.dcf\"\neds = \"generated/device.eds\"\ncia_dcf = \"generated/device-cia.dcf\"\nmd = \"docs/device.md\"\nxdd = \"generated/device.xdd\"\n"
     ));
     assert_eq!(project::from_toml(&text).unwrap().export, od.export);
 }

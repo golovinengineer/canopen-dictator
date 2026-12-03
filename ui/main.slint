@@ -105,6 +105,7 @@ export global App {
     callback export-c-upstream();
     callback export-canopennode();
     callback export-eds();
+    callback export-cia-dcf();
     callback export-xdd();
     callback export-docs();
     callback export-od();
@@ -1075,6 +1076,13 @@ export component MainWindow inherits Window {
                     shortcut: @keys(Control + Shift + E);
                     activated => {
                         App.export-eds();
+                    }
+                }
+
+                MenuItem {
+                    title: "DCF (CiA 306)…";
+                    activated => {
+                        App.export-cia-dcf();
                     }
                 }
 

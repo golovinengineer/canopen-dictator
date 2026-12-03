@@ -434,6 +434,7 @@ pub struct ExportSetup {
     pub od: String,
     pub dcf: String,
     pub eds: String,
+    pub cia_dcf: String,
     pub md: String,
     pub xdd: String,
 }

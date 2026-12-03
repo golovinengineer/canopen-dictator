@@ -22,6 +22,7 @@ pub enum ExportTarget {
     Od,
     Dcf,
     Eds,
+    CiaDcf,
     Markdown,
     Xdd,
 }
@@ -34,6 +35,7 @@ impl ExportTarget {
             Self::Od => "CanFestival .od",
             Self::Dcf => "CanFestival .dcf",
             Self::Eds => "EDS",
+            Self::CiaDcf => "DCF (CiA 306)",
             Self::Markdown => "Markdown",
             Self::Xdd => "XDD",
         }
@@ -46,6 +48,7 @@ impl ExportTarget {
             Self::Od => &mut setup.od,
             Self::Dcf => &mut setup.dcf,
             Self::Eds => &mut setup.eds,
+            Self::CiaDcf => &mut setup.cia_dcf,
             Self::Markdown => &mut setup.md,
             Self::Xdd => &mut setup.xdd,
         }
@@ -57,6 +60,7 @@ impl ExportTarget {
             Self::Od => "--od",
             Self::Dcf => "--dcf",
             Self::Eds => "--eds",
+            Self::CiaDcf => "--cia-dcf",
             Self::Markdown => "--md",
             Self::Xdd => "--xdd",
         }
@@ -76,6 +80,7 @@ pub fn export_targets(
         (ExportTarget::Od, &od.export.od),
         (ExportTarget::Dcf, &od.export.dcf),
         (ExportTarget::Eds, &od.export.eds),
+        (ExportTarget::CiaDcf, &od.export.cia_dcf),
         (ExportTarget::Markdown, &od.export.md),
         (ExportTarget::Xdd, &od.export.xdd),
     ]
@@ -132,6 +137,7 @@ pub fn export_target(
         ExportTarget::Od => export_od(od, path),
         ExportTarget::Dcf => export_dcf(od, path),
         ExportTarget::Eds => export_eds(od, path),
+        ExportTarget::CiaDcf => export_cia_dcf(od, path),
         ExportTarget::Markdown => export_markdown(od, path, project_name),
         ExportTarget::Xdd => export_xdd(od, path),
     }
@@ -178,9 +184,19 @@ pub fn is_import(path: &Path) -> bool {
 /// values that won't export (see [`ObjectDictionary::value_problems`]).
 /// Those values are kept, so they can be fixed in the editor.
 pub fn open(path: &Path, format: Option<&str>) -> Result<(ObjectDictionary, Vec<String>)> {
-    let format = format.unwrap_or(match extension(path).as_str() {
+    let format = format.unwrap_or_else(|| match extension(path).as_str() {
         "od" => "od",
-        "dcf" => "dcf",
+        // Without CanFestival sections it is a CiA 306 DCF: an EDS with values.
+        "dcf"
+            if std::fs::read(path).is_ok_and(|b| {
+                eds::sections(&String::from_utf8_lossy(&b))
+                    .keys()
+                    .any(|k| k.starts_with("canfestival"))
+            }) =>
+        {
+            "dcf"
+        }
+        "dcf" => "eds",
         "xdd" | "xdc" | "xpd" => "xdd",
         "eds" => "eds",
         _ => "toml",
@@ -282,6 +298,11 @@ pub fn export_eds(od: &ObjectDictionary, path: &Path) -> Result<()> {
     write(path, export::eds::generate(od, &file_name(path)?))
 }
 
+pub fn export_cia_dcf(od: &ObjectDictionary, path: &Path) -> Result<()> {
+    check_values(od)?;
+    write(path, export::eds::generate_dcf(od, &file_name(path)?))
+}
+
 /// CANopenEditor XDD, disabled objects included.
 pub fn export_xdd(od: &ObjectDictionary, path: &Path) -> Result<()> {
     check_values(od)?;
@@ -358,6 +379,7 @@ mod tests {
             "example.eds",
             "example.od",
             "example.dcf",
+            "example-cia.dcf",
         ] {
             let (_, warnings) = open(&asset(name), None).unwrap();
             assert!(
@@ -365,6 +387,14 @@ mod tests {
                 "{name}: {warnings:?}"
             );
         }
+    }
+
+    #[test]
+    fn cia_dcf_imports_as_eds() {
+        let (dcf, _) = open(&asset("example-cia.dcf"), None).unwrap();
+        assert_eq!(dcf, open(&asset("example.eds"), None).unwrap().0);
+        let (cf, _) = open(&asset("example.dcf"), None).unwrap();
+        assert_eq!(cf.canfestival.node_name, "ExampleDevice");
     }
 
     /// A project from a CanFestival `.od` exports to XDD and comes back with
@@ -389,7 +419,7 @@ mod tests {
 
         let dir = std::env::temp_dir().join(format!("dictator-io-test-{}", std::process::id()));
         type Export = fn(&ObjectDictionary, &Path) -> Result<()>;
-        let exports: [(&str, Export); 8] = [
+        let exports: [(&str, Export); 9] = [
             ("ObjDict.c", export_c),
             ("ObjDict.c", export_c_upstream),
             ("OD.c", |od, p| {
@@ -398,6 +428,7 @@ mod tests {
             ("example.od", export_od),
             ("example.dcf", export_dcf),
             ("example.eds", export_eds),
+            ("example-cia.dcf", export_cia_dcf),
             ("example.xdd", export_xdd),
             ("example.md", |od, p| {
                 export_markdown(od, p, "example.objdict")

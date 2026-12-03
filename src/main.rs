@@ -26,23 +26,27 @@ dictator - CANopen object dictionary editor
 Usage:
   dictator [--gui | --tui] [PROJECT]
       Open the editor, optionally loading a .objdict project, or
-      importing a CANopenEditor .xdd, an .eds or a CanFestival .od/.dcf.
+      importing a CANopenEditor .xdd, an .eds or CiA 306 .dcf, or a CanFestival
+      .od/.dcf.
       Started from a terminal it runs in the terminal; otherwise, or with
       --gui, it opens a window. --tui forces the terminal UI. The
       DICTATOR_UI environment variable (gui or tui) sets the default.
 
   dictator export PROJECT [--format FORMAT] [--c FILE.c] [--stack STACK]
                  [--canopennode FILE.c] [--od FILE.od] [--dcf FILE.dcf] [--eds FILE.eds]
-                 [--xdd FILE.xdd] [--md FILE.md] [--prefix NAME] [--strict]
+                 [--cia-dcf FILE.dcf] [--xdd FILE.xdd] [--md FILE.md] [--prefix NAME]
+                 [--strict]
       Generate C for a CANopen stack (+ .h next to it), a CanFestival .od/.dcf
-      project, EDS, a CANopenEditor XDD (disabled objects kept, marked) and
-      Markdown docs. With no output option, use the project's stored export
-      targets, relative to the project. --stack is the stack --c generates for: the
+      project, EDS, a CiA 306 DCF (the EDS with configured values, see README),
+      a CANopenEditor XDD (disabled objects kept, marked) and Markdown docs.
+      With no output option, use the project's stored export targets, relative
+      to the project. --stack is the stack --c generates for: the
       project's [export] stack, else co_stack (the CanFestival fork); or canfestival
       (current upstream CanFestival), or canopennode (CANopenNode v4, as
       --canopennode). --format is the project's format:
       toml (.objdict), xdd (.xdd/.xdc/.xpd), od, dcf or eds; by default it comes
-      from the file extension, anything else being toml. --prefix names the
+      from the file extension, anything else being toml, and a .dcf without
+      CanFestival sections being eds. --prefix names the
       C symbols for this export: it replaces the project's CanFestival node
       name (NAME_Data, ..., and the .od/.dcf node name) and is the CANopenNode
       object dictionary name (NAME_RAM, NAME_ENTRY_H1000, ...; OD without
@@ -60,8 +64,8 @@ Usage:
       problems specific to one output show up only in export.
 
   dictator import FILE.xdd|FILE.eds|FILE.od|FILE.dcf OUT.objdict [--format FORMAT]
-      Convert a CANopenEditor XDD, an EDS or a CanFestival .od/.dcf into a project
-      file; --format as for export.
+      Convert a CANopenEditor XDD, an EDS or CiA 306 DCF, or a CanFestival .od/.dcf
+      into a project file; --format as for export.
 
   dictator canopennode-defaults PROJECT
       Fill in CANopenNode's count labels and storage groups on the standard
@@ -95,7 +99,10 @@ fn export(args: &[String], check: bool) -> Result<()> {
     let mut it = args.iter();
     while let Some(arg) = it.next() {
         match arg.as_str() {
-            "--c" | "--canopennode" | "--od" | "--dcf" | "--eds" | "--xdd" | "--md" if !check => {
+            "--c" | "--canopennode" | "--od" | "--dcf" | "--eds" | "--cia-dcf" | "--xdd"
+            | "--md"
+                if !check =>
+            {
                 let path = it
                     .next()
                     .ok_or_else(|| anyhow!("{arg} needs a file path"))?;
@@ -127,7 +134,7 @@ fn export(args: &[String], check: bool) -> Result<()> {
             .collect();
         if outputs.is_empty() && !check {
             bail!(
-                "export needs at least one of --c, --canopennode, --od, --dcf, --eds, --xdd, --md; or set export targets in the project (GUI/TUI export)"
+                "export needs at least one of --c, --canopennode, --od, --dcf, --eds, --cia-dcf, --xdd, --md; or set export targets in the project (GUI/TUI export)"
             );
         }
     }
@@ -175,6 +182,7 @@ fn export(args: &[String], check: bool) -> Result<()> {
             "--od" => io::export_od(&od, &path)?,
             "--dcf" => io::export_dcf(&od, &path)?,
             "--eds" => io::export_eds(&od, &path)?,
+            "--cia-dcf" => io::export_cia_dcf(&od, &path)?,
             "--xdd" => io::export_xdd(&od, &path)?,
             _ => io::export_markdown(&od, &path, project_name)?,
         }
