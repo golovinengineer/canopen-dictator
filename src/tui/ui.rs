@@ -78,11 +78,9 @@ fn draw_editor(f: &mut Frame, app: &mut App, area: Rect) {
         wrapped_lines(&note, note_width) + 1
     };
     let fields = app.object_fields().len().max(1) as u16;
-    let [object, subs] = Layout::vertical([
-        Constraint::Length(fields + note_lines + 2),
-        Constraint::Fill(1),
-    ])
-    .areas(middle);
+    let [object, subs] =
+        Layout::vertical([Constraint::Max(fields + note_lines + 2), Constraint::Min(6)])
+            .areas(middle);
     draw_object(f, app, object, &note);
     draw_subs(f, app, subs);
     draw_sub(f, app, inspector);
@@ -411,23 +409,26 @@ fn draw_hint(f: &mut Frame, field: &Field, area: Rect) {
 // --------------------------------------------------------------- settings
 
 fn draw_settings(f: &mut Frame, app: &App, area: Rect) {
-    let (fields, device_count, export_end) = app.setting_fields();
+    let (fields, [device_end, features_end, export_end]) = app.setting_fields();
     let width = area.width.min(96);
     let area = Rect {
         x: area.x + (area.width - width) / 2,
         width,
         ..area
     };
-    let [device, export, canfestival, hint] = Layout::vertical([
-        Constraint::Length(device_count as u16 + 2),
-        Constraint::Length((export_end - device_count) as u16 + 2),
+    let [top, export, canfestival, hint] = Layout::vertical([
+        Constraint::Length(device_end.max(features_end - device_end) as u16 + 2),
+        Constraint::Length((export_end - features_end) as u16 + 2),
         Constraint::Length((fields.len() - export_end) as u16 + 2),
         Constraint::Fill(1),
     ])
     .areas(area);
+    let [device, features] =
+        Layout::horizontal([Constraint::Fill(1), Constraint::Length(32)]).areas(top);
     let cursor = app.setting_field.min(fields.len() - 1);
-    let in_device = cursor < device_count;
-    let in_export = (device_count..export_end).contains(&cursor);
+    let in_device = cursor < device_end;
+    let in_features = (device_end..features_end).contains(&cursor);
+    let in_export = (features_end..export_end).contains(&cursor);
 
     let block = pane("Device", in_device);
     let inner = block.inner(device);
@@ -436,8 +437,20 @@ fn draw_settings(f: &mut Frame, app: &App, area: Rect) {
         f,
         app,
         inner,
-        &fields[..device_count],
+        &fields[..device_end],
         in_device.then_some(cursor),
+        Target::Setting,
+    );
+
+    let block = pane("Features", in_features);
+    let inner = block.inner(features);
+    f.render_widget(block, features);
+    draw_fields(
+        f,
+        app,
+        inner,
+        &fields[device_end..features_end],
+        in_features.then(|| cursor - device_end),
         Target::Setting,
     );
 
@@ -448,15 +461,15 @@ fn draw_settings(f: &mut Frame, app: &App, area: Rect) {
         f,
         app,
         inner,
-        &fields[device_count..export_end],
-        in_export.then_some(cursor - device_count),
+        &fields[features_end..export_end],
+        in_export.then(|| cursor - features_end),
         Target::Setting,
     );
 
-    let block = pane("CanFestival generator", !in_device && !in_export);
+    let block = pane("CanFestival generator", cursor >= export_end);
     let inner = block.inner(canfestival);
     f.render_widget(block, canfestival);
-    let cf_cursor = (!in_device && !in_export).then(|| cursor - export_end);
+    let cf_cursor = (cursor >= export_end).then(|| cursor - export_end);
     draw_fields(
         f,
         app,

@@ -374,6 +374,34 @@ impl App {
             )
             .hint("Generate a CanFestival write callback for this object"),
             Field::new(
+                "storage_group",
+                "Storage group",
+                &o.storage_group,
+                FieldKind::Text,
+            )
+            .hint("CANopenNode storage group; empty is RAM"),
+            Field::new(
+                "count_label",
+                "Count label",
+                &o.count_label,
+                FieldKind::Text,
+            )
+            .hint("CANopenNode OD_CNT_ label"),
+            Field::new(
+                "flags_pdo",
+                "PDO flags",
+                o.flags_pdo.to_string(),
+                FieldKind::Bool,
+            )
+            .hint("CANopenNode CO_flagsPDO"),
+            Field::new(
+                "obj_flags",
+                "ObjFlags",
+                o.obj_flags.to_string(),
+                FieldKind::Text,
+            )
+            .hint("EDS ObjFlags, decimal or 0x hex"),
+            Field::new(
                 "description",
                 "Description",
                 &o.description,
@@ -393,7 +421,7 @@ impl App {
         if o.kind == ObjectKind::Var {
             name.locked = Some("A VAR's value is named after the object");
         }
-        vec![
+        let mut fields = vec![
             name,
             Field::new(
                 "type",
@@ -424,7 +452,20 @@ impl App {
                 &s.description,
                 FieldKind::Text,
             ),
-        ]
+        ];
+        if s.data_type.is_string() {
+            fields.insert(
+                fields.len() - 1,
+                Field::new(
+                    "string_length_min",
+                    "Min length",
+                    s.string_length_min.to_string(),
+                    FieldKind::Text,
+                )
+                .hint("Minimum string length (CANopenNode CO_stringLengthMin)"),
+            );
+        }
+        fields
     }
 
     fn setting_field(f: SettingField) -> Field {
@@ -443,11 +484,44 @@ impl App {
         }
     }
 
-    /// Device fields, export fields, then CanFestival fields; returns the
-    /// number of device fields and the end of the export fields.
-    pub fn setting_fields(&self) -> (Vec<Field>, usize, usize) {
-        let device = self.ed.device_fields();
-        let device_count = device.len();
+    /// Device, feature, export, then CanFestival fields; returns the ends of
+    /// the device, feature and export fields.
+    pub fn setting_fields(&self) -> (Vec<Field>, [usize; 3]) {
+        let d = &self.ed.od.device;
+        let flag = |key, label, on: bool| Field::new(key, label, on.to_string(), FieldKind::Bool);
+        let mut device: Vec<Field> = self
+            .ed
+            .device_fields()
+            .into_iter()
+            .map(Self::setting_field)
+            .collect();
+        let device_end = device.len();
+        device.extend([
+            flag("lss_slave", "LSS slave", d.lss_slave).hint("EDS LSS_Supported, XDD"),
+            flag("lss_master", "LSS master", d.lss_master).hint("XDD"),
+            flag("boot_up_slave", "Simple boot-up slave", d.boot_up_slave)
+                .hint("EDS SimpleBootUpSlave, XDD"),
+            flag("boot_up_master", "Simple boot-up master", d.boot_up_master)
+                .hint("EDS SimpleBootUpMaster, XDD"),
+        ]);
+        for (i, (key, label)) in [
+            ("dummy_1", "Dummy BOOLEAN"),
+            ("dummy_2", "Dummy INTEGER8"),
+            ("dummy_3", "Dummy INTEGER16"),
+            ("dummy_4", "Dummy INTEGER32"),
+            ("dummy_5", "Dummy UNSIGNED8"),
+            ("dummy_6", "Dummy UNSIGNED16"),
+            ("dummy_7", "Dummy UNSIGNED32"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            device.push(
+                flag(key, label, d.dummy_usage.contains(&(i as u16 + 1)))
+                    .hint("PDO dummy mapping of this type"),
+            );
+        }
+        let features_end = device.len();
         let mut stack = Field::new(
             "stack",
             "Stack",
@@ -472,10 +546,9 @@ impl App {
             field.locked = Some("Set by exporting once; x, then a, exports again");
             export.push(field);
         }
-        let export_end = device_count + export.len();
+        let export_end = features_end + export.len();
         let fields = device
             .into_iter()
-            .map(Self::setting_field)
             .chain(export)
             .chain(
                 self.ed
@@ -484,7 +557,7 @@ impl App {
                     .map(Self::setting_field),
             )
             .collect();
-        (fields, device_count, export_end)
+        (fields, [device_end, features_end, export_end])
     }
 
     /// The form under the cursor and the cursor in it, for the focused pane.
