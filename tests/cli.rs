@@ -419,3 +419,179 @@ fn canopennode_defaults_make_a_strict_canopennode_export_pass() {
     assert!(stderr.contains("is not a project"), "{stderr}");
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+fn dictator(args: &[&std::ffi::OsStr]) -> (bool, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_dictator"))
+        .args(args)
+        .output()
+        .unwrap();
+    (
+        out.status.success(),
+        String::from_utf8_lossy(&out.stderr).into_owned(),
+    )
+}
+
+#[test]
+fn readme_block_is_replaced_appended_or_created() {
+    let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/example");
+    let dir = std::env::temp_dir().join(format!("dictator-cli-readme-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("sub")).unwrap();
+    std::fs::copy(examples.join("example.objdict"), dir.join("device.objdict")).unwrap();
+    let readme = dir.join("README.md");
+    let export = |readme: &Path| {
+        dictator(&[
+            "export".as_ref(),
+            dir.join("device.objdict").as_os_str(),
+            "--md".as_ref(),
+            dir.join("docs/device.md").as_os_str(),
+            "--readme".as_ref(),
+            readme.as_os_str(),
+        ])
+    };
+    let block = |link: &str, nl: &str| {
+        format!(
+            "<!-- dictator:begin device.objdict -->{nl}## Object dictionary{nl}{nl}\
+             **Example Device** by Example Vendor: 60 objects. See [{link}]({link}).{nl}\
+             <!-- dictator:end device.objdict -->"
+        )
+    };
+    let other = "<!-- dictator:begin other.objdict -->\nold\n<!-- dictator:end other.objdict -->";
+
+    // Created when missing.
+    assert!(export(&readme).0);
+    let created = std::fs::read_to_string(&readme).unwrap();
+    assert_eq!(created, block("docs/device.md", "\n") + "\n");
+
+    // Replaced between its own markers only.
+    std::fs::write(
+        &readme,
+        format!(
+            "# Firmware\r\n\r\n<!-- dictator:begin device.objdict -->\r\nold\r\n\
+             <!-- dictator:end device.objdict -->\r\nafter\r\n{other}\r\n"
+        ),
+    )
+    .unwrap();
+    assert!(export(&readme).0);
+    let replaced = std::fs::read(&readme).unwrap();
+    assert_eq!(
+        String::from_utf8_lossy(&replaced),
+        format!(
+            "# Firmware\r\n\r\n{}\r\nafter\r\n{other}\r\n",
+            block("docs/device.md", "\r\n")
+        )
+    );
+    // Re-running gives the same bytes.
+    assert!(export(&readme).0);
+    assert_eq!(std::fs::read(&readme).unwrap(), replaced);
+
+    // Appended after one blank line, linking from the README's directory.
+    let sub = dir.join("sub/README.md");
+    std::fs::write(&sub, "# Sub\n\n\n").unwrap();
+    assert!(export(&sub).0);
+    assert_eq!(
+        std::fs::read_to_string(&sub).unwrap(),
+        format!("# Sub\n\n{}\n", block("../docs/device.md", "\n"))
+    );
+
+    // A `..` in the README path; a quoted marker isn't a marker.
+    let up = dir.join("sub/../README2.md");
+    std::fs::write(
+        dir.join("README2.md"),
+        "Use `<!-- dictator:begin device.objdict -->`.\n",
+    )
+    .unwrap();
+    assert!(export(&up).0);
+    assert_eq!(
+        std::fs::read_to_string(dir.join("README2.md")).unwrap(),
+        format!(
+            "Use `<!-- dictator:begin device.objdict -->`.\n\n{}\n",
+            block("docs/device.md", "\n")
+        )
+    );
+
+    // A begin marker without its end is refused, not paired with a later block.
+    std::fs::write(
+        &sub,
+        "# Sub\n<!-- dictator:begin device.objdict -->\nmine\n",
+    )
+    .unwrap();
+    let (ok, stderr) = export(&sub);
+    assert!(!ok);
+    assert!(stderr.contains("without <!-- dictator:end"), "{stderr}");
+    assert!(std::fs::read_to_string(&sub).unwrap().contains("mine"));
+
+    let (ok, stderr) = dictator(&[
+        "export".as_ref(),
+        dir.join("device.objdict").as_os_str(),
+        "--eds".as_ref(),
+        dir.join("device.eds").as_os_str(),
+        "--readme".as_ref(),
+        readme.as_os_str(),
+    ]);
+    assert!(!ok);
+    assert!(stderr.contains("--readme needs --md"), "{stderr}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn check_fails_on_files_that_would_change_and_writes_nothing() {
+    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/example/example.objdict");
+    let dir = std::env::temp_dir().join(format!("dictator-cli-up-to-date-{}", std::process::id()));
+    let (c, h, md, readme) = (
+        dir.join("OD.c"),
+        dir.join("OD.h"),
+        dir.join("example.md"),
+        dir.join("README.md"),
+    );
+    let export = |check: bool| {
+        let mut args = vec![
+            "export".as_ref(),
+            project.as_os_str(),
+            "--canopennode".as_ref(),
+            c.as_os_str(),
+            "--md".as_ref(),
+            md.as_os_str(),
+            "--readme".as_ref(),
+            readme.as_os_str(),
+        ];
+        if check {
+            args.push("--check".as_ref());
+        }
+        dictator(&args)
+    };
+
+    let (ok, stderr) = export(true);
+    assert!(!ok);
+    assert!(!dir.exists(), "--check wrote into {}", dir.display());
+    for file in [&c, &h, &md, &readme] {
+        assert!(stderr.contains(&file.display().to_string()), "{stderr}");
+    }
+
+    assert!(export(false).0);
+    let (ok, stderr) = export(true);
+    assert!(ok, "{stderr}");
+
+    std::fs::write(&h, "changed").unwrap();
+    let (ok, stderr) = export(true);
+    assert!(!ok);
+    assert!(stderr.contains(&h.display().to_string()), "{stderr}");
+    assert!(!stderr.contains(&c.display().to_string()), "{stderr}");
+    assert_eq!(std::fs::read_to_string(&h).unwrap(), "changed");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// The docs the GitHub Action job checks in CI.
+#[test]
+fn example_docs_are_up_to_date() {
+    let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/example");
+    let (ok, stderr) = dictator(&[
+        "export".as_ref(),
+        examples.join("example.objdict").as_os_str(),
+        "--md".as_ref(),
+        examples.join("docs/example.md").as_os_str(),
+        "--readme".as_ref(),
+        examples.join("README.md").as_os_str(),
+        "--check".as_ref(),
+    ]);
+    assert!(ok, "{stderr}");
+}

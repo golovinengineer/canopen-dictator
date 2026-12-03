@@ -324,7 +324,7 @@ complete paths with `Tab` and expand `~`.
 ## Command line
 
 ```
-dictator export PROJECT [--format FORMAT] [--c FILE.c] [--stack STACK] [--canopennode FILE.c] [--od FILE.od] [--dcf FILE.dcf] [--eds FILE.eds] [--cia-dcf FILE.dcf] [--xdd FILE.xdd] [--md FILE.md] [--prefix NAME] [--strict]
+dictator export PROJECT [--format FORMAT] [--c FILE.c] [--stack STACK] [--canopennode FILE.c] [--od FILE.od] [--dcf FILE.dcf] [--eds FILE.eds] [--cia-dcf FILE.dcf] [--xdd FILE.xdd] [--md FILE.md] [--prefix NAME] [--readme FILE.md] [--strict] [--check]
 dictator check PROJECT [--format FORMAT] [--strict]
 dictator import FILE.xdd|FILE.eds|FILE.od|FILE.dcf OUT.objdict [--format FORMAT]
 dictator canopennode-defaults PROJECT
@@ -363,6 +363,8 @@ CANopenNode's table of them (`doc/objectDictionary.md`) and about a missing
 `NMT`, `EM`, `HB_PROD` or `EM_PROD` object, which its `CANopen.c` needs;
 with `--strict` they, and the `--xdd` warnings, make `export` fail without writing anything, so a
 build stops on them rather than on the C compiler's `#error`.
+`--readme` and `--check` are for generated files that are committed; see
+[Committed docs](#committed-docs).
 `canopennode-defaults` fills in, where they are empty, the count labels
 CANopenNode needs on the standard objects (`NMT` on 0x1000, `RPDO` on
 0x1400–0x15FF, …) and the storage groups of its DS301 profile
@@ -377,7 +379,8 @@ In CANopenNode Defaults (`N` in the terminal UI). `check` loads the
 project as `export` does and writes nothing: it fails on values that don't
 fit their type, and with `--strict` on those warnings too. Problems specific
 to one output, such as a type CanFestival C has no equivalent for, show up
-only in `export`. None of these needs a display or a
+only in `export`; `export --check` is what tells whether generated files
+are up to date. None of these needs a display or a
 terminal. `--version` (also `-V` or `-v`) prints `dictator` and
 the version, for checking which binary is on `PATH`.
 `cmake` sets up `find_package(Dictator)`; see
@@ -444,6 +447,7 @@ object-dictionary:
     - command -v dictator || cargo install canopen-dictator
         --version $DICTATOR_VERSION --locked --no-default-features
     - dictator check device.objdict --strict
+    - dictator export device.objdict --md docs/device.md --readme README.md --check
     - dictator export device.objdict
         --c generated/ObjDict.c --eds generated/device.eds --md generated/device.md
   artifacts:
@@ -464,8 +468,50 @@ builds without Dictator, add a check that fails when someone edits the
 project but forgets to regenerate:
 
 ```sh
-dictator export device.objdict --c firmware/ObjDict.c
-git diff --exit-code firmware/
+dictator export device.objdict --c firmware/ObjDict.c --check
+```
+
+`--check` generates as usual, writes nothing and fails, listing them, when
+any output file (the `.h` next to the `.c` included) would change or is
+missing. It works for every output option and for the project's stored
+export targets, and needs no git.
+
+### Committed docs
+
+The build directory isn't committed, so a README can't link to docs
+generated there. To show the object dictionary on GitHub, commit the
+Markdown page and a short block in the README that links to it:
+
+```sh
+dictator export device.objdict --md docs/device.md --readme README.md
+```
+
+`--readme` (it needs `--md`) writes the block between
+`<!-- dictator:begin device.objdict -->` and
+`<!-- dictator:end device.objdict -->`, named after the project file, each
+on a line of its own, and leaves the rest of the file alone. Without the markers it appends the block,
+which can then be moved anywhere; several projects can share a README. The
+block has no dates or versions, so an unchanged project gives the same bytes:
+
+```markdown
+<!-- dictator:begin device.objdict -->
+## Object dictionary
+
+**Example Device** by Example Vendor: 42 objects. See [docs/device.md](docs/device.md).
+<!-- dictator:end device.objdict -->
+```
+
+CMake's `DOCS` and `README` add a target that runs this export (see
+[Using with CMake](#using-with-cmake)). In CI, the same command with
+`--check` fails when the committed files are out of date; the GitHub Action
+runs it when given `project` and `docs` (and `readme`):
+
+```yaml
+      - uses: golovinengineer/canopen-dictator@v0.6.0
+        with:
+          project: device.objdict
+          docs: docs/device.md
+          readme: README.md
 ```
 
 ## Using with CMake
@@ -483,7 +529,9 @@ dictator_add_object_dictionary(od
     EDS      device.eds        # optional, built by `od_docs`
     CIA_DCF  device-cia.dcf    # optional, CiA 306, built by `od_docs`
     XDD      device.xdd        # optional, built by `od_docs`
-    MARKDOWN device.md)        # optional, built by `od_docs`
+    MARKDOWN device.md         # optional, built by `od_docs`
+    DOCS     docs/device.md    # optional, committed, updated by `od_update_docs`
+    README   README.md)        # optional, needs DOCS
 target_link_libraries(firmware PRIVATE od)
 ```
 
@@ -493,6 +541,11 @@ regenerated only when the project file or the `dictator` binary changes,
 always with `--strict`. `EDS`, `CIA_DCF` (`--cia-dcf`), `XDD` and `MARKDOWN` paths are relative to
 the current build directory; `cmake --build build --target od_docs` writes
 them.
+`DOCS` and `README` are the committed docs and README block (see
+[Committed docs](#committed-docs)), relative to the current source
+directory; `cmake --build build --target od_update_docs` updates them. That
+target is never part of a normal build, which shouldn't write into the
+source tree.
 `FORMAT toml|xdd|od|dcf|eds` (`--format`) says what `PROJECT` is when its
 extension doesn't.
 
@@ -521,7 +574,7 @@ target_link_libraries(firmware PRIVATE node_a node_b)
 
 The module runs `DICTATOR_EXECUTABLE` if set, else `dictator` from `PATH`.
 A version given to `find_package` is checked against `dictator --version`;
-`STACK co_stack` and `canopennode` need 0.5 or newer, `STACK canfestival` 0.6 or newer.
+`STACK co_stack` and `canopennode` need 0.5 or newer, `STACK canfestival` and `DOCS` 0.6 or newer.
 There are three ways to make the module available:
 
 - **`dictator cmake install`**, once per user, however Dictator was

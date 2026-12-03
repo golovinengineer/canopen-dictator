@@ -35,7 +35,7 @@ Usage:
   dictator export PROJECT [--format FORMAT] [--c FILE.c] [--stack STACK]
                  [--canopennode FILE.c] [--od FILE.od] [--dcf FILE.dcf] [--eds FILE.eds]
                  [--cia-dcf FILE.dcf] [--xdd FILE.xdd] [--md FILE.md] [--prefix NAME]
-                 [--strict]
+                 [--readme FILE.md] [--strict] [--check]
       Generate C for a CANopen stack (+ .h next to it), a CanFestival .od/.dcf
       project, EDS, a CiA 306 DCF (the EDS with configured values, see README),
       a CANopenEditor XDD (disabled objects kept, marked) and Markdown docs.
@@ -56,12 +56,19 @@ Usage:
       about a DOMAIN default it doesn't keep and an OCTET_STRING without a
       default, which reads back as a DOMAIN. --strict fails without writing
       anything when importing a .od/.dcf, --canopennode or --xdd gives warnings.
+      --readme puts a short summary linking to the --md page (needed) into
+      FILE.md, between <!-- dictator:begin PROJECT --> and
+      <!-- dictator:end PROJECT --> (PROJECT being the project's file name),
+      appended at the end if they aren't there. --check writes nothing and
+      fails, listing them, if any output files would change, for checking
+      committed files in CI.
 
   dictator check PROJECT [--format FORMAT] [--stack STACK] [--strict]
       Load the project as export does and write nothing: fails on values
       that don't fit their type, and with --strict on import warnings too.
       With --stack canopennode it also warns as --canopennode does; other
-      problems specific to one output show up only in export.
+      problems specific to one output show up only in export. To check
+      that generated files are up to date, use export --check.
 
   dictator import FILE.xdd|FILE.eds|FILE.od|FILE.dcf OUT.objdict [--format FORMAT]
       Convert a CANopenEditor XDD, an EDS or CiA 306 DCF, or a CanFestival .od/.dcf
@@ -96,6 +103,8 @@ fn export(args: &[String], check: bool) -> Result<()> {
     let mut format: Option<String> = None;
     let mut stack: Option<String> = None;
     let mut strict = false;
+    let mut readme: Option<PathBuf> = None;
+    let mut up_to_date = false;
     let mut it = args.iter();
     while let Some(arg) = it.next() {
         match arg.as_str() {
@@ -108,6 +117,13 @@ fn export(args: &[String], check: bool) -> Result<()> {
                     .ok_or_else(|| anyhow!("{arg} needs a file path"))?;
                 outputs.push((arg.clone(), PathBuf::from(path)));
             }
+            "--readme" if !check => {
+                let path = it
+                    .next()
+                    .ok_or_else(|| anyhow!("--readme needs a file path"))?;
+                readme = Some(PathBuf::from(path));
+            }
+            "--check" if !check => up_to_date = true,
             "--prefix" if !check => {
                 let name = it.next().ok_or_else(|| anyhow!("--prefix needs a name"))?;
                 prefix = Some(name.clone());
@@ -127,6 +143,13 @@ fn export(args: &[String], check: bool) -> Result<()> {
     // Values that won't export fail here, once, rather than as a warning
     // from the open followed by the same text as the error.
     let (mut od, mut warnings) = io::open(&input, format.as_deref())?;
+    let md = outputs
+        .iter()
+        .rfind(|(kind, _)| kind == "--md")
+        .map(|(_, path)| path.clone());
+    if readme.is_some() && md.is_none() {
+        bail!("--readme needs --md: the block links to the Markdown page");
+    }
     if outputs.is_empty() {
         outputs = io::export_targets(&od, Some(&input))
             .into_iter()
@@ -172,21 +195,47 @@ fn export(args: &[String], check: bool) -> Result<()> {
         .file_name()
         .and_then(|n| n.to_str())
         .unwrap_or_default();
-    for (kind, path) in outputs {
-        match kind.as_str() {
-            "--c" if stack.as_deref() == Some("canfestival") => io::export_c_upstream(&od, &path)?,
-            "--c" => io::export_c(&od, &path)?,
-            "--canopennode" => {
-                io::export_canopennode(&od, &path, prefix.as_deref().unwrap_or(DEFAULT_NAME))?
+    let readme = readme.zip(md);
+    let run = || -> Result<()> {
+        let done = |path: &Path| {
+            if !up_to_date {
+                println!("wrote {}", path.display());
             }
-            "--od" => io::export_od(&od, &path)?,
-            "--dcf" => io::export_dcf(&od, &path)?,
-            "--eds" => io::export_eds(&od, &path)?,
-            "--cia-dcf" => io::export_cia_dcf(&od, &path)?,
-            "--xdd" => io::export_xdd(&od, &path)?,
-            _ => io::export_markdown(&od, &path, project_name)?,
+        };
+        for (kind, path) in &outputs {
+            match kind.as_str() {
+                "--c" if stack.as_deref() == Some("canfestival") => {
+                    io::export_c_upstream(&od, path)?
+                }
+                "--c" => io::export_c(&od, path)?,
+                "--canopennode" => {
+                    io::export_canopennode(&od, path, prefix.as_deref().unwrap_or(DEFAULT_NAME))?
+                }
+                "--od" => io::export_od(&od, path)?,
+                "--dcf" => io::export_dcf(&od, path)?,
+                "--eds" => io::export_eds(&od, path)?,
+                "--cia-dcf" => io::export_cia_dcf(&od, path)?,
+                "--xdd" => io::export_xdd(&od, path)?,
+                _ => io::export_markdown(&od, path, project_name)?,
+            }
+            done(path);
         }
-        println!("wrote {}", path.display());
+        if let Some((readme, md)) = &readme {
+            io::export_readme(&od, readme, md, project_name)?;
+            done(readme);
+        }
+        Ok(())
+    };
+    if !up_to_date {
+        return run();
+    }
+    let stale = io::check_writes(run)?;
+    if !stale.is_empty() {
+        let files: Vec<_> = stale.iter().map(|p| p.display().to_string()).collect();
+        bail!(
+            "out of date (run the export without --check): {}",
+            files.join(", ")
+        );
     }
     Ok(())
 }

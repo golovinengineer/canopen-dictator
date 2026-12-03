@@ -1,7 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT OR Apache-2.0
 #
-# Build this project with the given dictator binary, then check that a
+# Build this project with the given dictator binary and its docs, check that
+# od_update_docs leaves them up to date for export --check, then check that a
 # rebuild with nothing changed doesn't regenerate the object dictionary and
 # that touching the project file does. Then build from .objdict and
 # .objdict.toml imports of the example, and check that an unknown STACK
@@ -18,6 +19,10 @@ cmake -S "$here" -B "$build" -DDictator_DIR="$here/../../cmake" -DDICTATOR_EXECU
 cmake --build "$build"
 cmake --build "$build" --target od_docs
 test -s "$build/example.eds" && test -s "$build/example-cia.dcf" && test -s "$build/example.xdd" && test -s "$build/example.md"
+cmake --build "$build" --target od_update_docs
+grep -q "^<!-- dictator:begin example.od -->$" "$build/committed/README.md"
+"$dictator" export "$here/../../assets/example/example.od" --md "$build/committed/docs/example.md" \
+  --readme "$build/committed/README.md" --check
 
 cmake --build "$build" >"$build/log"
 if grep "Generating ObjDict.c" "$build/log"; then

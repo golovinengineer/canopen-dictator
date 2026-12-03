@@ -45,7 +45,11 @@ dictator_add_object_dictionary(od
   EDS      example.eds
   CIA_DCF  example-cia.dcf
   XDD      example.xdd
-  MARKDOWN example.md)
+  MARKDOWN example.md
+  # Committed files in a real project; here in the build directory, so the
+  # test doesn't write into the repository.
+  DOCS     "${CMAKE_CURRENT_BINARY_DIR}/committed/docs/example.md"
+  README   "${CMAKE_CURRENT_BINARY_DIR}/committed/README.md")
 
 # The example .od under a name that doesn't say its format.
 configure_file("${CMAKE_CURRENT_SOURCE_DIR}/../../assets/example/example.od" NodeB.project COPYONLY)
