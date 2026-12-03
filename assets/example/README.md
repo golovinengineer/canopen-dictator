@@ -16,6 +16,7 @@ tools produce from it. No real project data.
 | `example.od` | CanFestival objdictedit, via `canfestival_chain.py` | `example.eds` |
 | `example.dcf` | upstream CanFestival objdictedit, via `canfestival_upstream_chain.py` | `example.eds` |
 | `ObjDict.c`, `ObjDict.h` | CanFestival gen_cfile, via `canfestival_chain.py` | `example.od` |
+| `upstream/ObjDict.c`, `upstream/ObjDict.h` | upstream CanFestival gen_cfile, via `canfestival_upstream_chain.py` | `example.eds` |
 | `example.objdict` | Dictator | `example.xdd` plus the CanFestival settings below |
 
 ## Regenerating
@@ -40,7 +41,8 @@ container run --rm --cpus 2 -v "$PWD/../..":/workdir -v "$CANFESTIVAL":/cf pytho
 
 `CANFESTIVAL` is a checkout of `beremiz/canfestival` at
 `c41b9cc7224398cc8f5a3b853f3743b395d02222`. The command also writes the upstream
-`ObjDict.c`/`.h` (upstream gen_cfile) under `assets/example/upstream/`; not used yet.
+`ObjDict.c`/`.h` (upstream gen_cfile) under `assets/example/upstream/`, the
+reference for `--stack canfestival`.
 
 Then re-import `example.objdict` with Dictator and set the CanFestival
 settings again (the test `checked_in_sample_project_matches_xdd` says

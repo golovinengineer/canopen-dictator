@@ -31,6 +31,22 @@ pub fn canfestival_project() -> ObjectDictionary {
     od
 }
 
+/// Give callback tables named without the node name (`Demo_boolean_callbacks`) the node name.
+pub fn prefix_callbacks(text: &str) -> String {
+    let mut prefixed = String::new();
+    for (i, piece) in text.split(' ').enumerate() {
+        if i > 0 {
+            prefixed.push(' ');
+        }
+        let ident = piece.trim_end_matches(|c: char| !c.is_ascii_alphanumeric() && c != '_');
+        if ident.ends_with("_callbacks") && !ident.starts_with("ExampleDevice_") {
+            prefixed.push_str("ExampleDevice_");
+        }
+        prefixed.push_str(piece);
+    }
+    prefixed
+}
+
 /// Compare generated C with raw gen_cfile output. Only the token stream is
 /// comparable (formatting differs). The reference's header comment, which
 /// names gen_cfile, is swapped for Dictator's, and three gen_cfile bugs that
@@ -44,18 +60,7 @@ pub fn assert_same_tokens(ours: &str, theirs: &str, what: &str) {
     let ours = ours
         .replace(NONSTRING_DEFINE, "")
         .replace("DICTATOR_NONSTRING ", "");
-    let mut prefixed = String::new();
-    for (i, piece) in theirs.split(' ').enumerate() {
-        if i > 0 {
-            prefixed.push(' ');
-        }
-        let ident = piece.trim_end_matches(|c: char| !c.is_ascii_alphanumeric() && c != '_');
-        if ident.ends_with("_callbacks") && !ident.starts_with("ExampleDevice_") {
-            prefixed.push_str("ExampleDevice_");
-        }
-        prefixed.push_str(piece);
-    }
-    let theirs = squash(&prefixed)
+    let theirs = squash(&prefix_callbacks(theirs))
         .replace(
             "/*Filegeneratedbygen_cfile.py.Shouldnotbemodified.*/",
             "/*GeneratedbyDictator.Donotedit.*/",

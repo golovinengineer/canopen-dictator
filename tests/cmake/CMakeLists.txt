@@ -7,8 +7,9 @@
 # The project is generated twice, the second time with PREFIX and FORMAT, for
 # two nodes in one shared module.
 #
-# It also exports the example .objdict, which has CANopenNode's count labels,
-# for CANopenNode and compiles CANopenNode's CANopen.c against it.
+# It also generates current upstream CanFestival C from the example .dcf, and
+# exports the example .objdict, which has CANopenNode's count labels, for
+# CANopenNode and compiles CANopenNode's CANopen.c against it.
 
 cmake_minimum_required(VERSION 3.20...4.5)
 project(dictator_cmake_test LANGUAGES C)
@@ -89,6 +90,39 @@ target_link_libraries(firmware PRIVATE od od_b od_project_stack)
 if(APPLE)
   target_link_options(firmware PRIVATE LINKER:-undefined,dynamic_lookup)
 endif()
+
+# Current upstream CanFestival (LGPL-2.1-or-later) at the commit the
+# canfestival export follows. Only its headers are used: include/ has no
+# CMakeLists.txt, and the top-level one is not added (its include paths use
+# CMAKE_SOURCE_DIR). The canfestival_config.h it would generate is written
+# here, with small counts.
+FetchContent_Declare(cf_upstream
+  URL https://github.com/beremiz/canfestival/archive/c41b9cc7224398cc8f5a3b853f3743b395d02222.tar.gz
+  URL_HASH SHA256=2a438b71075ca86106f08c46c330163a05fe50734f47b4870bfd20be51efd0b1
+  SOURCE_SUBDIR include)
+FetchContent_MakeAvailable(cf_upstream)
+file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/cf_upstream/canfestival_config.h" CONTENT
+"#define SDO_MAX_LENGTH_TRANSFER 32
+#define SDO_BLOCK_SIZE 16
+#define SDO_MAX_SIMULTANEOUS_TRANSFERS 1
+#define NMT_MAX_NODE_ID 2
+#define SDO_TIMEOUT_MS 3000
+#define MAX_NB_TIMER 8
+#define EMCY_MAX_ERRORS 1
+#define LSS_TIMEOUT_MS 1000
+#define LSS_FS_TIMEOUT_MS 100
+#define REPEAT_SDO_MAX_SIMULTANEOUS_TRANSFERS_TIMES(repeat) repeat
+#define REPEAT_NMT_MAX_NODE_ID_TIMES(repeat) repeat repeat
+#define REPEAT_EMCY_MAX_ERRORS_TIMES(repeat) repeat
+")
+add_library(cf_upstream INTERFACE)
+target_include_directories(cf_upstream INTERFACE
+  "${cf_upstream_SOURCE_DIR}/include" "${cf_upstream_SOURCE_DIR}/include/unix"
+  "${CMAKE_CURRENT_BINARY_DIR}/cf_upstream")
+dictator_add_object_dictionary(od_upstream
+  PROJECT "${CMAKE_CURRENT_SOURCE_DIR}/../../assets/example/example.dcf"
+  STACK   canfestival
+  LINK    cf_upstream)
 
 # CANopenNode (Apache-2.0) at the commit the CANopenNode export follows. Its
 # CANopen.c checks OD.h's OD_CNT_* counts with #error; compiled, not linked.

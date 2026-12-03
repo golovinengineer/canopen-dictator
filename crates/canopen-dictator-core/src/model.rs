@@ -403,6 +403,8 @@ impl NodeType {
 pub enum Stack {
     CoStack,
     CanopenNode,
+    /// Current upstream CanFestival (beremiz/canfestival).
+    Canfestival,
 }
 
 impl Stack {
@@ -410,6 +412,7 @@ impl Stack {
         match self {
             Stack::CoStack => "co_stack",
             Stack::CanopenNode => "canopennode",
+            Stack::Canfestival => "canfestival",
         }
     }
 
@@ -417,6 +420,7 @@ impl Stack {
         match s {
             "co_stack" => Some(Stack::CoStack),
             "canopennode" => Some(Stack::CanopenNode),
+            "canfestival" => Some(Stack::Canfestival),
             _ => None,
         }
     }

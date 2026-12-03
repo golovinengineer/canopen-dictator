@@ -309,20 +309,24 @@ fn format_overrides_the_extension_and_stack_picks_what_c_generates() {
         assert_eq!(read("a"), read("b"), "{name}");
     }
 
-    let c = dir.join("c/OD.c");
-    let (ok, stderr) = export(&c, &["--stack", "canfestival", "--c"]);
-    assert!(!ok);
-    assert!(
-        stderr.contains(
-            "current upstream CanFestival isn't supported yet (#51); for the co_stack fork use \
-             `--stack co_stack`"
-        ),
-        "{stderr}"
-    );
+    // --stack canfestival makes --c upstream CanFestival C.
+    let (ok, stderr) = run(&[
+        "export".as_ref(),
+        assets.join("example.dcf").as_ref(),
+        "--stack".as_ref(),
+        "canfestival".as_ref(),
+        "--c".as_ref(),
+        dir.join("c/ObjDict.c").as_ref(),
+    ]);
+    assert!(ok, "{stderr}");
+    let h = std::fs::read_to_string(dir.join("c/ObjDict.h")).unwrap();
+    assert!(h.contains("#include \"canfestival_datatypes.h\""), "{h}");
+
+    let c = dir.join("d/OD.c");
     let (ok, stderr) = export(&c, &["--stack", "cf3", "--c"]);
     assert!(!ok);
     assert!(
-        stderr.contains("unknown stack cf3 (supported: co_stack, canopennode)"),
+        stderr.contains("unknown stack cf3 (supported: co_stack, canopennode, canfestival)"),
         "{stderr}"
     );
     assert!(!c.exists(), "wrote {}", c.display());

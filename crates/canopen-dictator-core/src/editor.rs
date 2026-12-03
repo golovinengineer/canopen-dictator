@@ -163,7 +163,7 @@ pub fn apply_setting(od: &mut ObjectDictionary, key: &str, value: &str) -> Resul
                 None
             } else {
                 Some(Stack::from_short(value).ok_or_else(|| {
-                    anyhow!("unknown stack {value} (supported: co_stack, canopennode)")
+                    anyhow!("unknown stack {value} (supported: co_stack, canopennode, canfestival)")
                 })?)
             }
         }

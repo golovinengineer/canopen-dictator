@@ -4,11 +4,16 @@
 //! Port of CanFestival's `gen_cfile.py`: object dictionary `.c` / `.h`.
 //!
 //! The text layout follows the Python generator line by line so the output
-//! can be compared with files it produced.
+//! can be compared with files it produced. [`generate`] writes C for the
+//! co_stack fork, [`generate_upstream`] for current upstream CanFestival
+//! (beremiz/canfestival: `CF_`/`cf_` names, no CONST access, written as RO).
 //!
 //! Deliberate deviations from the Python tool:
 //! - a negative default of a VAR below 0x2000 keeps its sign;
-//! - a CONST sub-entry of a mapped record gets one `const CONSTSTORE`, not two.
+//! - a CONST sub-entry of a mapped record gets one `const CONSTSTORE`, not two;
+//! - upstream: every negative default keeps its sign (`-0x5`, not `0x-5`);
+//! - upstream: a string or domain array is initialized with `"..."`, not
+//!   `(UNS8*)"..."`, which doesn't compile.
 //!
 // TODO: user value-range types (indexes 0x0001..0x0260) -> valueRangeTest cases.
 // TODO: per-entry `buffer_size` for strings; pointer variables (pointers_dict).
@@ -52,7 +57,13 @@ pub const NONSTRING_DEFINE: &str = "
 /// Generated sources: `(c_file, header_file)`.
 pub fn generate(od: &ObjectDictionary, header_name: &str) -> Result<(String, String)> {
     check_types(od)?;
-    generate_from_node(&CfNode::from_model(od)?, header_name)
+    generate_from_node(&CfNode::from_model(od)?, header_name, false)
+}
+
+/// Generated sources for current upstream CanFestival: `(c_file, header_file)`.
+pub fn generate_upstream(od: &ObjectDictionary, header_name: &str) -> Result<(String, String)> {
+    check_types(od)?;
+    generate_from_node(&CfNode::from_model(od)?, header_name, true)
 }
 
 /// Enabled objects with a type CanFestival has no C type for. gen_cfile
@@ -205,18 +216,34 @@ fn ascii(name: &str) -> String {
 struct Gen<'a> {
     node: &'a CfNode,
     n: &'a str,
+    upstream: bool,
     mapped: String,
     header_decls: String,
 }
 
 impl Gen<'_> {
     fn type_info(&self, sub: &CfSub, items: &[&Value]) -> Result<TypeInfo> {
-        type_info(sub.data_type, items, self.node.default_string_size)
+        let mut ti = type_info(sub.data_type, items, self.node.default_string_size)?;
+        if self.upstream && ti.od == "visible_string" {
+            ti.c = "UNS8".into();
+        }
+        Ok(ti)
+    }
+
+    fn access(&self, sub: &CfSub) -> &'static str {
+        if self.upstream && sub.access == "CONST" {
+            "RO"
+        } else {
+            sub.access
+        }
     }
 
     /// Variables and subindex table of one entry; returns (text, callbacks).
     fn entry(&mut self, index: u16, e: &CfEntry) -> Result<(String, String)> {
         let n = self.n;
+        let np = format!("{n}_");
+        // Mapped variables have no node prefix upstream.
+        let vp = if self.upstream { "" } else { np.as_str() };
         let variable = (0x2000..=0xBFFF).contains(&index);
         let identical = e.structure & OD_IDENTICAL_SUBINDEXES != 0;
         let mut s = String::new();
@@ -234,18 +261,18 @@ impl Gen<'_> {
 
         if !e.is_list {
             let ti = self.type_info(sub0, &[&sub0.value])?;
-            let ty = typed(&ti.c, sub0.access);
+            let ty = typed(&ti.c, self.access(sub0));
             let suffix = ti.size.map(|n| format!("[{n}]")).unwrap_or_default();
             let (value, comment) = compute_value(&ti.od, &sub0.value);
             if variable {
                 let name = undigit(format_name(&sub0.name));
                 let _ = writeln!(
                     self.header_decls,
-                    "extern {ty} {n}_{name}{suffix};\t\t/* Mapped at index 0x{index:04X}, subindex 0x00*/"
+                    "extern {ty} {vp}{name}{suffix};\t\t/* Mapped at index 0x{index:04X}, subindex 0x00*/"
                 );
                 let _ = writeln!(
                     self.mapped,
-                    "{}{ty} {n}_{name}{suffix} = {value};\t\t/* Mapped at index 0x{index:04X}, subindex 0x00 */",
+                    "{}{ty} {vp}{name}{suffix} = {value};\t\t/* Mapped at index 0x{index:04X}, subindex 0x00 */",
                     nonstring(&ti)
                 );
             } else {
@@ -261,7 +288,7 @@ impl Gen<'_> {
             let _ = writeln!(
                 s,
                 "                    {} {n}_highestSubIndex_obj{index:04X} = {count}; /* number of subindex - 1*/",
-                typed(&ti.c, sub0.access)
+                typed(&ti.c, self.access(sub0))
             );
             if identical {
                 // CanFestival "rec": all sub-entries share one description.
@@ -272,8 +299,8 @@ impl Gen<'_> {
                     );
                 };
                 let ti = self.type_info(sub1, &values[1..])?;
-                let ty = typed(&ti.c, sub1.access);
-                let is_const = sub1.access == "CONST";
+                let ty = typed(&ti.c, self.access(sub1));
+                let is_const = self.access(sub1) == "CONST";
                 let (suffix, type_suffix) = match ti.size {
                     Some(n) => (
                         format!("[{n}]"),
@@ -288,20 +315,20 @@ impl Gen<'_> {
                     if is_const {
                         let _ = writeln!(
                             self.header_decls,
-                            "extern {ty}{type_suffix} {n}_{name}[{last}];\t\t/* Mapped at index 0x{index:04X}, subindex 0x01 - 0x{length:02X} */"
+                            "extern {ty}{type_suffix} {vp}{name}[{last}];\t\t/* Mapped at index 0x{index:04X}, subindex 0x01 - 0x{length:02X} */"
                         );
                         let _ = writeln!(
                             self.mapped,
-                            "{ty}{type_suffix} {n}_{name}[] =\t\t/* Mapped at index 0x{index:04X}, subindex 0x01 - 0x{length:02X} */\n  {{"
+                            "{ty}{type_suffix} {vp}{name}[] =\t\t/* Mapped at index 0x{index:04X}, subindex 0x01 - 0x{length:02X} */\n  {{"
                         );
                     } else {
                         let _ = writeln!(
                             self.header_decls,
-                            "extern {ty} {n}_{name}[{last}]{suffix};\t\t/* Mapped at index 0x{index:04X}, subindex 0x01 - 0x{length:02X} */"
+                            "extern {ty} {vp}{name}[{last}]{suffix};\t\t/* Mapped at index 0x{index:04X}, subindex 0x01 - 0x{length:02X} */"
                         );
                         let _ = writeln!(
                             self.mapped,
-                            "{ty} {n}_{name}[]{suffix} =\t\t/* Mapped at index 0x{index:04X}, subindex 0x01 - 0x{length:02X} */\n  {{"
+                            "{ty} {vp}{name}[]{suffix} =\t\t/* Mapped at index 0x{index:04X}, subindex 0x01 - 0x{length:02X} */\n  {{"
                         );
                     }
                     for (i, sub) in e.subs.iter().enumerate().skip(1) {
@@ -334,18 +361,18 @@ impl Gen<'_> {
                 let parent = undigit(format_name(&e.name));
                 for (i, sub) in e.subs.iter().enumerate().skip(1) {
                     let ti = self.type_info(sub, &[&sub.value])?;
-                    let ty = typed(&ti.c, sub.access);
+                    let ty = typed(&ti.c, self.access(sub));
                     let suffix = ti.size.map(|n| format!("[{n}]")).unwrap_or_default();
                     let (value, comment) = compute_value(&ti.od, &sub.value);
                     let name = format_name(&sub.name);
                     if variable {
                         let _ = writeln!(
                             self.header_decls,
-                            "extern {ty} {n}_{parent}_{name}{suffix};\t\t/* Mapped at index 0x{index:04X}, subindex 0x{i:02X} */"
+                            "extern {ty} {vp}{parent}_{name}{suffix};\t\t/* Mapped at index 0x{index:04X}, subindex 0x{i:02X} */"
                         );
                         let _ = writeln!(
                             self.mapped,
-                            "{}{ty} {n}_{parent}_{name}{suffix} = {value};\t\t/* Mapped at index 0x{index:04X}, subindex 0x{i:02X} */",
+                            "{}{ty} {vp}{parent}_{name}{suffix} = {value};\t\t/* Mapped at index 0x{index:04X}, subindex 0x{i:02X} */",
                             nonstring(&ti)
                         );
                     } else {
@@ -360,11 +387,12 @@ impl Gen<'_> {
         }
 
         // Callback table. gen_cfile leaves the node name off the table of a
-        // mapped object (0x2000-0xBFFF), so two nodes from one project would clash.
+        // mapped object (0x2000-0xBFFF), so two nodes from one project would
+        // clash; only upstream mode copies that.
         let mut callbacks = String::new();
         if e.callback {
             let name = if variable {
-                format!("{n}_{}", undigit(format_name(&e.name)))
+                format!("{vp}{}", undigit(format_name(&e.name)))
             } else {
                 format!("{n}_Index{index:04X}")
             };
@@ -380,9 +408,14 @@ impl Gen<'_> {
         }
 
         // Subindex table.
+        let constore = if self.upstream {
+            ""
+        } else {
+            "const CONSTSTORE "
+        };
         let _ = writeln!(
             s,
-            "                    const CONSTSTORE subindex {n}_Index{index:04X}[] = \n                     {{"
+            "                    {constore}subindex {n}_Index{index:04X}[] = \n                     {{"
         );
         for (i, sub) in e.subs.iter().enumerate() {
             let sep = if i + 1 < e.subs.len() { "," } else { "" };
@@ -424,16 +457,22 @@ impl Gen<'_> {
                 "domain" => str_len(&sub.value).to_string(),
                 _ => format!("sizeof ({})", ti.c),
             };
-            let save = if sub.save { "|TO_BE_SAVE" } else { "" };
-            let pointer = if sub.access == "CONST" {
-                ".pObjectConst"
+            let prefix = if variable && !(i == 0 && e.structure & OD_MULTIPLE_SUBINDEXES != 0) {
+                vp
             } else {
-                ".pObject"
+                np.as_str()
             };
+            let access = self.access(sub);
+            let (cf, save, pointer) = match (self.upstream, access) {
+                (true, _) => ("CF_", "|TO_BE_SAVED", "(void*)"),
+                (false, "CONST") => ("", "|TO_BE_SAVE", ".pObjectConst="),
+                _ => ("", "|TO_BE_SAVE", ".pObject="),
+            };
+            let save = if sub.save { save } else { "" };
+            let ty = &cf.to_lowercase();
             let _ = writeln!(
                 s,
-                "                       {{ {}{save}, {}, {sizeof}, {pointer}=&{n}_{} }}{sep}",
-                sub.access,
+                "                       {{ {cf}{access}{save}, {ty}{}, {sizeof}, {pointer}&{prefix}{} }}{sep}",
                 ti.od,
                 undigit(name)
             );
@@ -444,8 +483,13 @@ impl Gen<'_> {
 }
 
 /// Variables CanFestival's stack references even when the entry is absent.
-fn particular_parameters(node: &CfNode, contents: &mut BTreeMap<u16, String>) {
+fn particular_parameters(node: &CfNode, upstream: bool, contents: &mut BTreeMap<u16, String>) {
     let n = &node.name;
+    let (store, cf, ty, ptr) = if upstream {
+        ("", "CF_", "cf_", "")
+    } else {
+        ("const CONSTSTORE ", "", "", ".pObject=")
+    };
     let name = |index: u16| {
         ds301::find(index)
             .map(|e| ds301::entry_name(e, index))
@@ -468,10 +512,10 @@ fn particular_parameters(node: &CfNode, contents: &mut BTreeMap<u16, String>) {
                        NULL,
                        NULL,
                      }};
-                    const CONSTSTORE subindex {n}_Index1003[] =
+                    {store}subindex {n}_Index1003[] =
                      {{
-                       {{ RW, valueRange_EMC, sizeof (UNS8), .pObject=(void*)&{n}_highestSubIndex_obj1003 }},
-                       {{ RO, uint32, sizeof (UNS32), .pObject=(void*)&{n}_obj1003[0] }}
+                       {{ {cf}RW, {ty}valueRange_EMC, sizeof (UNS8), {ptr}(void*)&{n}_highestSubIndex_obj1003 }},
+                       {{ {cf}RO, {ty}uint32, sizeof (UNS32), {ptr}(void*)&{n}_obj1003[0] }}
                      }};
 ", name = name(0x1003)));
     add(
@@ -526,7 +570,11 @@ fn particular_parameters(node: &CfNode, contents: &mut BTreeMap<u16, String>) {
     );
 }
 
-pub fn generate_from_node(node: &CfNode, header_name: &str) -> Result<(String, String)> {
+pub fn generate_from_node(
+    node: &CfNode,
+    header_name: &str,
+    upstream: bool,
+) -> Result<(String, String)> {
     let n = node.name.as_str();
     if !n.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
         || !n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
@@ -538,14 +586,23 @@ pub fn generate_from_node(node: &CfNode, header_name: &str) -> Result<(String, S
              project file); a build can override it with `--prefix` (CMake: `PREFIX`)."
         );
     }
-    let device_type = match node.node_type {
-        NodeType::Slave => "DEVICE_TYPE_SLAVE",
-        NodeType::Master => "DEVICE_TYPE_MASTER",
+    let device_type = match (upstream, node.node_type) {
+        (false, NodeType::Slave) => "device_type = DEVICE_TYPE_SLAVE",
+        (false, NodeType::Master) => "device_type = DEVICE_TYPE_MASTER",
+        (true, NodeType::Slave) => "iam_a_slave = 1",
+        (true, NodeType::Master) => "iam_a_slave = 0",
+    };
+    // `CONSTSTORE ` (co_stack) and the `cf_` prefix of value range types (upstream).
+    let (cs, cf) = if upstream {
+        ("", "cf_")
+    } else {
+        ("CONSTSTORE ", "")
     };
 
     let mut g = Gen {
         node,
         n,
+        upstream,
         mapped: String::new(),
         header_decls: String::new(),
     };
@@ -563,7 +620,7 @@ pub fn generate_from_node(node: &CfNode, header_name: &str) -> Result<(String, S
         contents.insert(*index, text);
         callbacks.insert(*index, cb);
     }
-    particular_parameters(node, &mut contents);
+    particular_parameters(node, upstream, &mut contents);
 
     let heartbeat_timers = node
         .entries
@@ -577,10 +634,15 @@ pub fn generate_from_node(node: &CfNode, header_name: &str) -> Result<(String, S
     let mut first = [0usize; 6];
     let mut last = [0usize; 6];
     let mut max_pdo_transmit = 0;
+    let cast = if upstream {
+        "(subindex*)"
+    } else {
+        "(const CONSTSTORE subindex* const)"
+    };
     for (i, (index, _)) in list.iter().enumerate() {
         let _ = writeln!(
             declare_index,
-            "  {{ (const CONSTSTORE subindex* const){n}_Index{index:04X},sizeof({n}_Index{index:04X})/sizeof({n}_Index{index:04X}[0]), 0x{index:04X}}},"
+            "  {{ {cast}{n}_Index{index:04X},sizeof({n}_Index{index:04X})/sizeof({n}_Index{index:04X}[0]), 0x{index:04X}}},"
         );
         let _ = writeln!(
             declare_switch,
@@ -602,10 +664,7 @@ pub fn generate_from_node(node: &CfNode, header_name: &str) -> Result<(String, S
     let max_pdo_transmit = max_pdo_transmit.max(1);
     let mut quick_index = String::new();
     for (label, table) in [("firstIndex", &first), ("lastIndex", &last)] {
-        let _ = writeln!(
-            quick_index,
-            "\nconst CONSTSTORE quick_index {n}_{label} = {{"
-        );
+        let _ = writeln!(quick_index, "\nconst {cs}quick_index {n}_{label} = {{");
         for (c, (cat, _, _)) in CATEGORIES.iter().enumerate() {
             let sep = if c == CATEGORIES.len() - 1 { "" } else { "," };
             let _ = writeln!(quick_index, "  {}{sep} /* {cat} */", table[c]);
@@ -636,11 +695,11 @@ pub fn generate_from_node(node: &CfNode, header_name: &str) -> Result<(String, S
     );
     let _ = write!(c,
 "
-#define valueRange_EMC 0x9F /* Type for index 0x1003 subindex 0x00 (only set of value 0 is possible) */
+#define {cf}valueRange_EMC 0x9F /* Type for index 0x1003 subindex 0x00 (only set of value 0 is possible) */
 UNS32 {n}_valueRangeTest (UNS8 typeValue, void * value)
 {{
   switch (typeValue) {{
-    case valueRange_EMC:
+    case {cf}valueRange_EMC:
       if (*(UNS8*)value != (UNS8)0) return OD_VALUE_RANGE_EXCEEDED;
       break;
   }}
@@ -659,7 +718,7 @@ UNS8 {n}_bDeviceNodeId = 0x{id:02X};
 /**************************************************************************/
 /* Array of message processing information */
 
-const UNS8 {n}_device_type = {device_type};
+const UNS8 {n}_{device_type};
 
 ",
         id = node.id
@@ -694,17 +753,19 @@ $$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
 /**************************************************************************/
 ",
     );
-    let _ = write!(c, "\nconst CONSTSTORE indextable {n}_objdict[] = \n{{\n");
+    let _ = write!(c, "\nconst {cs}indextable {n}_objdict[] = \n{{\n");
     c.push_str(&declare_index);
-    let _ = write!(c,
-"}};
+    let _ = write!(
+        c,
+        "}};
 
-const CONSTSTORE indextable * {n}_scanIndexOD (UNS16 wIndex, UNS32 * errorCode, ODCallback_t **callbacks)
+const {cs}indextable * {n}_scanIndexOD (UNS16 wIndex, UNS32 * errorCode, ODCallback_t **callbacks)
 {{
 	int i;
 	*callbacks = NULL;
 	switch(wIndex){{
-");
+"
+    );
     c.push_str(&declare_switch);
     let _ = write!(
         c,
@@ -729,7 +790,7 @@ s_PDO_status {n}_PDO_status[{max_pdo_transmit}] = {{"
     let _ = write!(
         c,
         "
-const CONSTSTORE UNS16 {n}_ObjdictSize = sizeof({n}_objdict)/sizeof({n}_objdict[0]);
+const {cs}UNS16 {n}_ObjdictSize = sizeof({n}_objdict)/sizeof({n}_objdict[0]);
 
 CO_Data {n}_Data = CANOPEN_NODE_DATA_INITIALIZER({n});
 
@@ -738,21 +799,28 @@ CO_Data {n}_Data = CANOPEN_NODE_DATA_INITIALIZER({n});
 
     // ---------------------------------------------------------------- .h
     let guard = header_name.replace('.', "_").to_uppercase();
+    let include = if upstream {
+        "canfestival_datatypes.h"
+    } else {
+        "data.h"
+    };
     let mut h = String::new();
-    let _ = write!(h,
-"{GENERATED_TAG}
+    let _ = write!(
+        h,
+        "{GENERATED_TAG}
 #ifndef {guard}
 #define {guard}
 
-#include \"data.h\"
+#include \"{include}\"
 
 /* Prototypes of function provided by object dictionnary */
 UNS32 {n}_valueRangeTest (UNS8 typeValue, void * value);
-const CONSTSTORE indextable * {n}_scanIndexOD (UNS16 wIndex, UNS32 * errorCode, ODCallback_t **callbacks);
+const {cs}indextable * {n}_scanIndexOD (UNS16 wIndex, UNS32 * errorCode, ODCallback_t **callbacks);
 
 /* Master node data struct */
 extern CO_Data {n}_Data;
-");
+"
+    );
     h.push_str(&g.header_decls);
     let _ = write!(h, "\n#endif // {guard}\n");
 
