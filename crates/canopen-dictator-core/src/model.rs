@@ -6,42 +6,61 @@
 use std::collections::BTreeMap;
 
 /// CANopen basic data types (CiA 301 index 0x0001..0x001B).
-// TODO: 24/40/48/56-bit integers, TIME_OF_DAY, TIME_DIFFERENCE.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum DataType {
     Boolean,
     I8,
     I16,
+    I24,
     I32,
+    I40,
+    I48,
+    I56,
     I64,
     U8,
     U16,
+    U24,
     U32,
+    U40,
+    U48,
+    U56,
     U64,
     Real32,
     Real64,
     VisibleString,
     OctetString,
     UnicodeString,
+    TimeOfDay,
+    TimeDifference,
     Domain,
 }
 
 impl DataType {
-    pub const ALL: [DataType; 15] = [
+    pub const ALL: [DataType; 25] = [
         DataType::Boolean,
         DataType::I8,
         DataType::I16,
+        DataType::I24,
         DataType::I32,
+        DataType::I40,
+        DataType::I48,
+        DataType::I56,
         DataType::I64,
         DataType::U8,
         DataType::U16,
+        DataType::U24,
         DataType::U32,
+        DataType::U40,
+        DataType::U48,
+        DataType::U56,
         DataType::U64,
         DataType::Real32,
         DataType::Real64,
         DataType::VisibleString,
         DataType::OctetString,
         DataType::UnicodeString,
+        DataType::TimeOfDay,
+        DataType::TimeDifference,
         DataType::Domain,
     ];
 
@@ -51,17 +70,27 @@ impl DataType {
             DataType::Boolean => "bool",
             DataType::I8 => "i8",
             DataType::I16 => "i16",
+            DataType::I24 => "i24",
             DataType::I32 => "i32",
+            DataType::I40 => "i40",
+            DataType::I48 => "i48",
+            DataType::I56 => "i56",
             DataType::I64 => "i64",
             DataType::U8 => "u8",
             DataType::U16 => "u16",
+            DataType::U24 => "u24",
             DataType::U32 => "u32",
+            DataType::U40 => "u40",
+            DataType::U48 => "u48",
+            DataType::U56 => "u56",
             DataType::U64 => "u64",
             DataType::Real32 => "f32",
             DataType::Real64 => "f64",
             DataType::VisibleString => "string",
             DataType::OctetString => "octets",
             DataType::UnicodeString => "wstring",
+            DataType::TimeOfDay => "time_of_day",
+            DataType::TimeDifference => "time_difference",
             DataType::Domain => "domain",
         }
     }
@@ -84,9 +113,19 @@ impl DataType {
             DataType::VisibleString => 0x09,
             DataType::OctetString => 0x0A,
             DataType::UnicodeString => 0x0B,
+            DataType::TimeOfDay => 0x0C,
+            DataType::TimeDifference => 0x0D,
             DataType::Domain => 0x0F,
+            DataType::I24 => 0x10,
             DataType::Real64 => 0x11,
+            DataType::I40 => 0x12,
+            DataType::I48 => 0x13,
+            DataType::I56 => 0x14,
             DataType::I64 => 0x15,
+            DataType::U24 => 0x16,
+            DataType::U40 => 0x18,
+            DataType::U48 => 0x19,
+            DataType::U56 => 0x1A,
             DataType::U64 => 0x1B,
         }
     }
@@ -101,17 +140,27 @@ impl DataType {
             DataType::Boolean => "BOOLEAN",
             DataType::I8 => "INTEGER8",
             DataType::I16 => "INTEGER16",
+            DataType::I24 => "INTEGER24",
             DataType::I32 => "INTEGER32",
+            DataType::I40 => "INTEGER40",
+            DataType::I48 => "INTEGER48",
+            DataType::I56 => "INTEGER56",
             DataType::I64 => "INTEGER64",
             DataType::U8 => "UNSIGNED8",
             DataType::U16 => "UNSIGNED16",
+            DataType::U24 => "UNSIGNED24",
             DataType::U32 => "UNSIGNED32",
+            DataType::U40 => "UNSIGNED40",
+            DataType::U48 => "UNSIGNED48",
+            DataType::U56 => "UNSIGNED56",
             DataType::U64 => "UNSIGNED64",
             DataType::Real32 => "REAL32",
             DataType::Real64 => "REAL64",
             DataType::VisibleString => "VISIBLE_STRING",
             DataType::OctetString => "OCTET_STRING",
             DataType::UnicodeString => "UNICODE_STRING",
+            DataType::TimeOfDay => "TIME_OF_DAY",
+            DataType::TimeDifference => "TIME_DIFFERENCE",
             DataType::Domain => "DOMAIN",
         }
     }
@@ -123,18 +172,28 @@ impl DataType {
         )
     }
 
-    /// Smallest and largest value of an integer type (BOOLEAN is 0..1);
-    /// `None` for reals, strings and domains.
+    /// Smallest and largest raw value of an integer type (BOOLEAN is 0..1);
+    /// `None` for reals, strings and domains. Time types use their raw 48-bit value.
     pub fn int_range(self) -> Option<(i128, i128)> {
         Some(match self {
             DataType::Boolean => (0, 1),
             DataType::I8 => (i8::MIN.into(), i8::MAX.into()),
             DataType::I16 => (i16::MIN.into(), i16::MAX.into()),
+            DataType::I24 => (-(1i128 << 23), (1i128 << 23) - 1),
             DataType::I32 => (i32::MIN.into(), i32::MAX.into()),
+            DataType::I40 => (-(1i128 << 39), (1i128 << 39) - 1),
+            DataType::I48 => (-(1i128 << 47), (1i128 << 47) - 1),
+            DataType::I56 => (-(1i128 << 55), (1i128 << 55) - 1),
             DataType::I64 => (i64::MIN.into(), i64::MAX.into()),
             DataType::U8 => (0, u8::MAX.into()),
             DataType::U16 => (0, u16::MAX.into()),
+            DataType::U24 => (0, (1i128 << 24) - 1),
             DataType::U32 => (0, u32::MAX.into()),
+            DataType::U40 => (0, (1i128 << 40) - 1),
+            DataType::U48 | DataType::TimeOfDay | DataType::TimeDifference => {
+                (0, (1i128 << 48) - 1)
+            }
+            DataType::U56 => (0, (1i128 << 56) - 1),
             DataType::U64 => (0, u64::MAX.into()),
             _ => return None,
         })
@@ -738,6 +797,8 @@ mod tests {
             ("0x10", DataType::U8),
             ("255", DataType::U8),
             ("-128", DataType::I8),
+            ("0xFFFFFF", DataType::U24),
+            ("-8388608", DataType::I24),
             ("$NODEID+0x180", DataType::U32),
             ("$nodeid + 0x180", DataType::U32),
             ("$NODEID", DataType::U8),
@@ -799,6 +860,8 @@ mod tests {
             ("bla", DataType::U8),
             ("256", DataType::U8),
             ("-1", DataType::U16),
+            ("0x1000000", DataType::U24),
+            ("8388608", DataType::I24),
             ("2", DataType::Boolean),
             ("0x", DataType::U32),
             ("$NODEID-1", DataType::U32),

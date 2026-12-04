@@ -307,8 +307,8 @@ pub fn parse(xml: &str) -> Result<ObjectDictionary> {
 
 // --- export -------------------------------------------------------------------
 
-fn type_tag(t: DataType) -> &'static str {
-    match t {
+fn type_tag(t: DataType) -> Option<&'static str> {
+    Some(match t {
         DataType::Boolean => "BOOL",
         DataType::I8 => "SINT",
         DataType::I16 => "INT",
@@ -323,7 +323,17 @@ fn type_tag(t: DataType) -> &'static str {
         DataType::VisibleString => "STRING",
         DataType::UnicodeString => "WSTRING",
         DataType::OctetString | DataType::Domain => "BITSTRING",
-    }
+        DataType::I24
+        | DataType::I40
+        | DataType::I48
+        | DataType::I56
+        | DataType::U24
+        | DataType::U40
+        | DataType::U48
+        | DataType::U56
+        | DataType::TimeOfDay
+        | DataType::TimeDifference => return None,
+    })
 }
 
 fn pdo_name(p: PdoMapping) -> &'static str {
@@ -384,7 +394,7 @@ fn param_start(o: &mut String, uid: &str, access: Access, name: &str, descriptio
 
 /// A value's data type, default and limits.
 fn write_value(o: &mut String, s: &SubObject) {
-    let _ = writeln!(o, "            <{} />", type_tag(s.data_type));
+    let _ = writeln!(o, "            <{} />", type_tag(s.data_type).unwrap());
     // A BITSTRING with a default reads back as an OCTET_STRING.
     if !s.default.is_empty() && s.data_type != DataType::Domain {
         let _ = writeln!(
@@ -480,6 +490,19 @@ pub fn warnings(od: &ObjectDictionary) -> Vec<String> {
     warnings
 }
 
+fn check_types(od: &ObjectDictionary) -> Result<()> {
+    for (index, obj) in &od.objects {
+        if let Some(s) = obj.subs.iter().find(|s| type_tag(s.data_type).is_none()) {
+            bail!(
+                "not exported: {}: an XDD can't carry {} yet",
+                at(*index, obj, s),
+                s.data_type.cia_name()
+            );
+        }
+    }
+    Ok(())
+}
+
 /// Fails on a character XML 1.0 can't carry in any text the export writes.
 fn check_chars(od: &ObjectDictionary, file_name: &str) -> Result<()> {
     let check = |at: &str, field: &str, v: &str| {
@@ -538,6 +561,7 @@ fn check_chars(od: &ObjectDictionary, file_name: &str) -> Result<()> {
 /// for the modification time too, so an unchanged project exports
 /// identically.
 pub fn generate(od: &ObjectDictionary, file_name: &str) -> Result<String> {
+    check_types(od)?;
     check_chars(od, file_name)?;
     let d = &od.device;
     // No time zone: the project's time doesn't say which one it is in.
@@ -628,7 +652,7 @@ pub fn generate(od: &ObjectDictionary, file_name: &str) -> Result<String> {
           </q1:array>",
             esc(&obj.name, true),
             obj.max_sub(),
-            type_tag(element.map_or(DataType::U8, |s| s.data_type))
+            type_tag(element.map_or(DataType::U8, |s| s.data_type)).unwrap()
         );
     }
     for (index, obj) in od
@@ -649,7 +673,7 @@ pub fn generate(od: &ObjectDictionary, file_name: &str) -> Result<String> {
             </q1:varDeclaration>",
                 esc(&s.name, true),
                 s.sub,
-                type_tag(s.data_type)
+                type_tag(s.data_type).unwrap()
             );
         }
         let _ = writeln!(o, "          </q1:struct>");

@@ -244,6 +244,17 @@ fn boot_up_flags_round_trip() {
     ));
 }
 
+#[test]
+fn unsupported_integer_type_is_refused() {
+    let mut od = sample_xdd();
+    od.objects.get_mut(&0x2000).unwrap().subs[0].data_type = DataType::U24;
+    let err = xdd::generate(&od, "example.xdd").unwrap_err().to_string();
+    assert_eq!(
+        err,
+        "not exported: 0x2000: an XDD can't carry UNSIGNED24 yet"
+    );
+}
+
 /// Control characters XML 1.0 can't carry stop the export; a DOMAIN default
 /// and an OCTET_STRING without one give warnings.
 #[test]

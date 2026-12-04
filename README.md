@@ -254,7 +254,7 @@ Open the example project that comes with the repository:
 dictator assets/example/example.objdict
 ```
 
-The example uses every data type the formats know, including a
+The example uses every data type all the exporters support, including a
 UNICODE_STRING object (0x200D) that CanFestival has no C type for. To try
 the C export on it, disable that object first.
 

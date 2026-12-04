@@ -51,7 +51,7 @@ per-subindex descriptions in `[object.0xNNNN.doc]`. Defaults and limits are
 strings so `0x22000508` and `$NODEID+0x180` survive as typed. The optional
 `[export]` table stores export setup; older Dictator builds ignore and drop it on
 save, which is acceptable because it is setup rather than dictionary data.
-A new `stack` value needs no FORMAT_VERSION bump: older builds refuse an unknown stack by name, and only in the projects that use it.
+A new `stack` or data type value needs no FORMAT_VERSION bump: older builds refuse an unknown one by name, and only in the projects that use it.
 
 `format` versions the file. Raise `FORMAT_VERSION` when an older build would
 misread a new key or meaning, or lose data that matters when it saves (older

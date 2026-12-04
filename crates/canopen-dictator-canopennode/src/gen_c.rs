@@ -181,6 +181,13 @@ fn var(s: &SubObject) -> Result<Var> {
         OctetString => ("uint8_t", 1),
         UnicodeString => ("uint16_t", 2),
         Domain => ("", 0),
+        t @ (I24 | I40 | I48 | I56 | U24 | U40 | U48 | U56 | TimeOfDay | TimeDifference) => {
+            bail!(
+                "CANopenNode export doesn't support {} yet. Disable the object (untick \
+                 Enabled, or `disabled = true` in the project file) to leave it out of the C export.",
+                t.cia_name()
+            )
+        }
     };
     let elements =
         |items: Vec<String>| (!items.is_empty()).then(|| format!("{{{}}}", items.join(", ")));
