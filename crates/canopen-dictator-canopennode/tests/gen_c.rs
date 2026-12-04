@@ -114,6 +114,16 @@ fn refused(index: u16, change: impl FnOnce(&mut Object)) -> String {
 }
 
 #[test]
+fn unsupported_integer_type_is_refused() {
+    let err = refused(0x2000, |o| o.subs[0].data_type = DataType::U24);
+    assert!(err.contains("0x2000 Demo boolean sub 0x00"), "{err}");
+    assert!(
+        err.contains("CANopenNode export doesn't support UNSIGNED24 yet"),
+        "{err}"
+    );
+}
+
+#[test]
 fn bad_names_and_objects_are_refused() {
     let err = refused(0x1018, |o| o.storage_group = "PERSIST COMM".into());
     assert!(err.contains("storage group \"PERSIST COMM\""), "{err}");

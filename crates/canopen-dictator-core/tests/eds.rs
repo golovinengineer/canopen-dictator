@@ -103,6 +103,24 @@ fn eds_import_matches_project_and_exports_back() {
 }
 
 #[test]
+fn odd_types_round_trip() {
+    let text = "[ManufacturerObjects]\nSupportedObjects=2\n1=0x2100\n2=0x2101\n\
+        [2100]\nParameterName=Unsigned40\nObjectType=0x7\nDataType=0x0018\n\
+        AccessType=rw\nDefaultValue=0xFFFFFFFFFF\n\
+        [2101]\nParameterName=Time\nObjectType=0x7\nDataType=0x000C\n\
+        AccessType=ro\nDefaultValue=123\n";
+    let od = canopen_dictator_core::eds::parse(text).unwrap();
+    assert_eq!(od.objects[&0x2100].subs[0].data_type, DataType::U40);
+    assert_eq!(od.objects[&0x2101].subs[0].data_type, DataType::TimeOfDay);
+    let exported = eds::generate(&od, "odd.eds");
+    assert!(exported.contains("DataType=0x0018"), "{exported}");
+    assert!(exported.contains("DataType=0x000C"), "{exported}");
+    let back = canopen_dictator_core::eds::parse(&exported).unwrap();
+    assert_eq!(back.objects[&0x2100].subs[0].data_type, DataType::U40);
+    assert_eq!(back.objects[&0x2101].subs[0].data_type, DataType::TimeOfDay);
+}
+
+#[test]
 fn boot_up_flags_and_obj_flags_round_trip() {
     let theirs = common::read_asset("example.eds")
         .replace("SimpleBootUpMaster=0", "SimpleBootUpMaster=1")

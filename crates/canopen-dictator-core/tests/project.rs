@@ -15,6 +15,18 @@ fn toml_round_trip_is_lossless_and_stable() {
 }
 
 #[test]
+fn odd_types_round_trip_through_project() {
+    let mut od = common::sample_project();
+    let record = od.objects.get_mut(&0x2102).unwrap();
+    record.subs[1].data_type = DataType::U24;
+    record.subs[2].data_type = DataType::I40;
+    record.subs[3].data_type = DataType::TimeOfDay;
+    let text = project::to_toml(&od);
+    assert!(text.contains("type = \"u24\"") && text.contains("type = \"time_of_day\""));
+    assert_eq!(project::from_toml(&text).unwrap(), od);
+}
+
+#[test]
 fn export_setup_round_trips() {
     let mut od = common::sample_project();
     od.export = ExportSetup {

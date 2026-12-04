@@ -77,7 +77,12 @@ fn check_types(od: &ObjectDictionary) -> Result<()> {
         .filter_map(|(index, obj)| {
             obj.subs
                 .iter()
-                .find(|sub| sub.data_type == DataType::UnicodeString)
+                .find(|sub| {
+                    matches!(
+                        sub.data_type,
+                        DataType::UnicodeString | DataType::TimeOfDay | DataType::TimeDifference
+                    )
+                })
                 .map(|sub| format!("0x{index:04X} {} ({})", obj.name, sub.data_type.cia_name()))
         })
         .collect();
@@ -141,11 +146,19 @@ fn type_info(t: DataType, items: &[&Value], default_string_size: usize) -> Resul
         DataType::Boolean => plain("UNS8", "boolean"),
         DataType::U8 => plain("UNS8", "uint8"),
         DataType::U16 => plain("UNS16", "uint16"),
+        DataType::U24 => plain("UNS24", "uint24"),
         DataType::U32 => plain("UNS32", "uint32"),
+        DataType::U40 => plain("UNS40", "uint40"),
+        DataType::U48 => plain("UNS48", "uint48"),
+        DataType::U56 => plain("UNS56", "uint56"),
         DataType::U64 => plain("UNS64", "uint64"),
         DataType::I8 => plain("INTEGER8", "int8"),
         DataType::I16 => plain("INTEGER16", "int16"),
+        DataType::I24 => plain("INTEGER24", "int24"),
         DataType::I32 => plain("INTEGER32", "int32"),
+        DataType::I40 => plain("INTEGER40", "int40"),
+        DataType::I48 => plain("INTEGER48", "int48"),
+        DataType::I56 => plain("INTEGER56", "int56"),
         DataType::I64 => plain("INTEGER64", "int64"),
         DataType::Real32 => plain("REAL32", "real32"),
         DataType::Real64 => plain("REAL64", "real64"),
@@ -164,7 +177,7 @@ fn type_info(t: DataType, items: &[&Value], default_string_size: usize) -> Resul
             size: Some(items.iter().map(|v| str_len(v)).max().unwrap_or(0)),
             od: "domain".into(),
         },
-        DataType::UnicodeString => {
+        DataType::UnicodeString | DataType::TimeOfDay | DataType::TimeDifference => {
             bail!("{} isn't a valid type for CanFestival", t.cia_name())
         }
     })
