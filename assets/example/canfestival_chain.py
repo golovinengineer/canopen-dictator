@@ -38,6 +38,16 @@ for index in (0x2000, 0x2006, 0x2101, 0x2102, 0x6200):
 n.SetParamsEntry(0x2012, save=True)
 for sub in (1, 2, 3):
     n.SetParamsEntry(0x2102, sub, save=True)
+# The example's limits as user value-range types (objdictedit: Add User
+# Type), each picked as the type of its subindex.
+LIMITS = {(0x2001, 0): (0x02, -10, 10), (0x2006, 0): (0x06, 0, 2000),
+          (0x2009, 0): (0x08, -100, 100), (0x2101, 2): (0x04, -1000000, 1000000),
+          (0x2102, 1): (0x08, 0, 1), (0x2102, 3): (0x05, 0, 3)}
+def add_user_types(limits):
+    for (index, sub), (ty, lo, hi) in sorted(limits.items()):
+        m.AddUserTypeToCurrent(ty, lo, hi, 0)
+        n.UserMapping[index]["values"][sub]["type"] = max(i for i in n.Dictionary if i < 0x1000)
+add_user_types(LIMITS)
 m.SaveCurrentInFile(od)
 print "saved", od, len(n.Dictionary), "entries,", len(n.UserMapping), "user mappings"
 print "gen_cfile:", gen_cfile.GenerateFile(c, n)

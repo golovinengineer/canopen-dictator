@@ -37,6 +37,8 @@ pub struct CfSub {
     /// `RO`, `WO`, `RW` or `CONST`.
     pub access: &'static str,
     pub value: Value,
+    /// See [`value_range`].
+    pub range: Option<(Value, Value)>,
     pub save: bool,
 }
 
@@ -148,6 +150,51 @@ fn parse_default(text: &str, t: DataType, node_id: u8, ctx: &str) -> Result<Opti
     }))
 }
 
+/// A type CanFestival can make a user value-range type of (its
+/// `CustomisableTypes` with value type 0).
+pub(crate) fn range_capable(t: DataType) -> bool {
+    matches!(t, DataType::Real32 | DataType::Real64)
+        || (t.int_range().is_some()
+            && !matches!(
+                t,
+                DataType::Boolean | DataType::TimeOfDay | DataType::TimeDifference
+            ))
+}
+
+/// The lowest and highest value of a type that can have a value range.
+pub(crate) fn type_bounds(t: DataType) -> (Value, Value) {
+    match t.int_range() {
+        Some((lo, hi)) => (Value::Int(lo), Value::Int(hi)),
+        None => {
+            let m = if t == DataType::Real32 {
+                f32::MAX.into()
+            } else {
+                f64::MAX
+            };
+            (Value::Real(-m), Value::Real(m))
+        }
+    }
+}
+
+/// The value range CanFestival checks for `s` as type `t` (a user
+/// value-range type): its minimum and maximum, a missing one the type's own
+/// bound. `None` without limits or for a type that can't have a range.
+pub(crate) fn value_range(
+    s: &SubObject,
+    t: DataType,
+    node_id: u8,
+    ctx: &str,
+) -> Result<Option<(Value, Value)>> {
+    if !range_capable(t) || (s.min.trim().is_empty() && s.max.trim().is_empty()) {
+        return Ok(None);
+    }
+    let (lo, hi) = type_bounds(t);
+    Ok(Some((
+        parse_default(&s.min, t, node_id, ctx)?.unwrap_or(lo),
+        parse_default(&s.max, t, node_id, ctx)?.unwrap_or(hi),
+    )))
+}
+
 fn table_type(ty: u16, ctx: &str) -> Result<DataType> {
     DataType::from_cia_index(ty).ok_or_else(|| {
         anyhow!("{ctx}: CanFestival data type 0x{ty:04X} is not supported by this generator")
@@ -246,6 +293,14 @@ impl CfNode {
                     data_type,
                     access,
                     value,
+                    // Only where a .od can hold a user type: the sub-entries
+                    // of user-mapped objects, not an ARRAY/RECORD's sub 0.
+                    range: match project_sub {
+                        Some(s) if table.is_none() && (!is_list || sub > 0) => {
+                            value_range(s, data_type, cf.node_id, &sctx)?
+                        }
+                        _ => None,
+                    },
                     save: project_sub.is_some_and(|s| s.save),
                 });
             }

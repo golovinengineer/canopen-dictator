@@ -64,8 +64,8 @@ fn parse_mapping(py: Option<&Py>, what: &str) -> Result<Mapping> {
         let index = k
             .as_int()
             .ok_or_else(|| anyhow!("{what}: non-numeric index {k:?}"))?;
-        // Below 0x1000 are data type definitions, not entries.
-        if !(0x1000..=0xFFFF).contains(&index) {
+        // Below 0x1000 are data type definitions; keep range mappings only.
+        if !(0xA0..=0xFF).contains(&index) && !(0x1000..=0xFFFF).contains(&index) {
             continue;
         }
         let ctx = format!("{what} 0x{index:04X}");
@@ -171,7 +171,7 @@ fn data_type(ty: i128, ctx: &str) -> Result<DataType> {
         return Ok(t);
     }
     if (0xA0..0x1000).contains(&ty) {
-        bail!("{ctx}: user-defined value range type 0x{ty:04X} is not supported yet")
+        bail!("{ctx}: user-defined type 0x{ty:04X} is not supported (only value-range types are)")
     }
     bail!("{ctx}: unknown data type 0x{ty:04X}")
 }
@@ -246,16 +246,33 @@ pub(crate) fn eval_base_formula(s: &str, base: u32) -> Option<String> {
 /// Resolved CanFestival mapping and DS-301 descriptions for a node.
 pub(crate) struct Lookups {
     mappings: [Mapping; 3],
+    ranges: BTreeMap<u16, (DataType, Py, Py)>,
 }
 
 impl Lookups {
     pub(crate) fn new(node: &Py) -> Result<Self> {
+        let mut ranges = BTreeMap::new();
+        if let Some(Py::Dict(dictionary)) = node.attr("Dictionary") {
+            for (key, value) in dictionary {
+                if let (Some(index), Py::List(values)) = (key.as_int(), value)
+                    && (0xA0..=0xFF).contains(&index)
+                    && values.len() == 3
+                    && let Some(t) = values[0]
+                        .as_int()
+                        .and_then(|t| u16::try_from(t).ok().and_then(DataType::from_cia_index))
+                    && crate::node::range_capable(t)
+                {
+                    ranges.insert(index as u16, (t, values[1].clone(), values[2].clone()));
+                }
+            }
+        }
         Ok(Self {
             mappings: [
                 parse_mapping(node.attr("Profile"), "Profile")?,
                 parse_mapping(node.attr("DS302"), "DS302")?,
                 parse_mapping(node.attr("UserMapping"), "UserMapping")?,
             ],
+            ranges,
         })
     }
 
@@ -263,6 +280,12 @@ impl Lookups {
         self.mappings
             .iter()
             .find_map(|m| find_index(index, m).map(|base| (&m[&base], base)))
+    }
+
+    pub(crate) fn mapped_type(&self, index: u16, sub: u8) -> Option<u16> {
+        self.entry(index)
+            .and_then(|(e, base)| find_sub(e, base, index, sub))
+            .and_then(|s| u16::try_from(s.ty).ok())
     }
 
     pub(crate) fn name_structure_need(&self, index: u16) -> Result<(String, u8, bool)> {
@@ -289,11 +312,17 @@ impl Lookups {
         if let Some((e, base)) = self.entry(index)
             && let Some(s) = find_sub(e, base, index, sub)
         {
+            let range = u16::try_from(s.ty).ok().and_then(|t| self.ranges.get(&t));
             return Ok(SubDesc {
                 name: s.name,
-                data_type: data_type(s.ty, &ctx)?,
+                data_type: range.map_or_else(|| data_type(s.ty, &ctx), |r| Ok(r.0))?,
                 access: access(&s.access, &ctx)?,
                 pdo: s.pdo,
+                limits: range
+                    .map(|(t, lo, hi)| -> Result<_> {
+                        Ok((format_value(lo, *t, &ctx)?, format_value(hi, *t, &ctx)?))
+                    })
+                    .transpose()?,
             });
         }
         if let Some(t) = ds301::find(index)
@@ -304,6 +333,7 @@ impl Lookups {
                 data_type: data_type(s.ty as i128, &ctx)?,
                 access: access(s.access, &ctx)?,
                 pdo: s.pdo,
+                limits: None,
             });
         }
         bail!("{ctx}: no definition in the file or in the DS-301 table")
@@ -316,6 +346,7 @@ pub(crate) struct SubDesc {
     pub(crate) data_type: DataType,
     pub(crate) access: Access,
     pub(crate) pdo: bool,
+    pub(crate) limits: Option<(String, String)>,
 }
 
 /// Like [`load`], from text: `device.created` stays empty.
@@ -374,8 +405,9 @@ pub(crate) fn from_node(node: &Py) -> Result<Import> {
             .ok_or_else(|| anyhow!("Dictionary: non-numeric index {k:?}"))?;
         match u16::try_from(index) {
             Ok(i) if i >= 0x1000 => entries.push((i, v)),
+            Ok(i) if (0xA0..=0xFF).contains(&i) && lookups.ranges.contains_key(&i) => {}
             _ => warnings.push(format!(
-                "user-defined type 0x{index:04X} skipped (value range types are not supported yet)"
+                "user-defined type 0x{index:04X} skipped (only value-range types are supported)"
             )),
         }
     }
@@ -421,6 +453,10 @@ pub(crate) fn from_node(node: &Py) -> Result<Import> {
                 }
                 _ => format_value(v, d.data_type, &sctx)?,
             };
+            if let Some((min, max)) = d.limits {
+                s.min = min;
+                s.max = max;
+            }
             Ok(s)
         };
 

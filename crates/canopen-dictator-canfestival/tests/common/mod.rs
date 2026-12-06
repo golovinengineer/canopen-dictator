@@ -49,10 +49,13 @@ pub fn prefix_callbacks(text: &str) -> String {
 
 /// Compare generated C with raw gen_cfile output. Only the token stream is
 /// comparable (formatting differs). The reference's header comment, which
-/// names gen_cfile, is swapped for Dictator's, and three gen_cfile bugs that
+/// names gen_cfile, is swapped for Dictator's, and five gen_cfile bugs that
 /// Dictator deliberately does not copy are undone in it: `0x-64` for a
-/// negative number (not valid C), a doubled `const CONSTSTORE`, and a mapped
-/// object's callback table named without the node name (`Demo_boolean_callbacks`).
+/// negative number (not valid C), a doubled `const CONSTSTORE`, a mapped
+/// object's callback table named without the node name (`Demo_boolean_callbacks`),
+/// a co_stack entry typed `valueRange_1` (the define is
+/// `ExampleDevice_valueRange_1`) and REAL defaults of value-range typed
+/// entries truncated to hex (1.5 as `0x1`).
 /// Dictator's `DICTATOR_NONSTRING`, its definition and its uses on string and
 /// domain arrays, is taken out of ours.
 pub fn assert_same_tokens(ours: &str, theirs: &str, what: &str) {
@@ -66,7 +69,14 @@ pub fn assert_same_tokens(ours: &str, theirs: &str, what: &str) {
             "/*GeneratedbyDictator.Donotedit.*/",
         )
         .replace("0x-", "-0x")
-        .replace("constCONSTSTOREconstCONSTSTORE", "constCONSTSTORE");
+        .replace("constCONSTSTOREconstCONSTSTORE", "constCONSTSTORE")
+        .replace(",valueRange_", ",ExampleDevice_valueRange_")
+        .replace("ExampleDevice_valueRange_EMC", "valueRange_EMC")
+        .replace("Demo_real32=0x1;", "Demo_real32=1.500000;")
+        .replace(
+            "Demo_parameters_Ratio=0x0;",
+            "Demo_parameters_Ratio=0.750000;",
+        );
     let (a, b): (Vec<char>, Vec<char>) =
         (squash(&ours).chars().collect(), theirs.chars().collect());
     if a == b {

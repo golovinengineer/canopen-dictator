@@ -193,7 +193,7 @@ Names, types and access come from the file's `Profile` / `DS302` /
 - a VAR's sub name is replaced by the entry name (the project file keeps one
   name per VAR; differs for 0x1006 in the DS-301 table);
 - per-entry `buffer_size` is dropped with a warning; user value-range types
-  (0x00A0+) fail the import, same gap as the C generator;
+  become the type and limits of the sub-objects that use them;
 - objects that were disabled in the XDD never reached the `.od`, so an `.od`
   import has fewer objects than the XDD import of the same project.
 
@@ -203,9 +203,10 @@ objects get a user mapping (`struct` 1 for VAR, 3 for ARRAY and RECORD alike,
 so an ARRAY comes back as a RECORD), sub 0 `Number of Entries`,
 `Compatibility Entry` in holes; missing values take the table default,
 including the PDO COB-ID formula `{True:"$NODEID+0x%X80"%(base+1),...}`,
-which the importer evaluates. Not carried: limits, `rwr`/`rww`, TPDO vs RPDO,
-storage group, count label, device information other than name and
-description, disabled objects. The object-level comment of an ARRAY/RECORD
+which the importer evaluates. Limits go out as user value-range types (numeric
+sub-entries of user-mapped objects only). Not carried: other limits,
+`rwr`/`rww`, TPDO vs RPDO, storage group, count label, device information
+other than name and description, disabled objects. The object-level comment of an ARRAY/RECORD
 is stored in `ParamsDictionary[index]["comment"]`, which objdictedit keeps
 but does not show. Ids in the written file are sequential, so the same
 project always gives the same bytes.

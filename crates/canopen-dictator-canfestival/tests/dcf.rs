@@ -52,6 +52,11 @@ fn imported_dcf_generates_the_reference_c() {
 fn imported_dcf_generates_the_upstream_reference_c() {
     let mut import = dcf::load(&common::asset("example.dcf")).unwrap();
     import.od.objects.get_mut(&0x2102).unwrap().callback = true;
+    // Upstream gen_cfile fails on a REAL value-range type: made without them.
+    for (index, sub) in [(0x2009, 0), (0x2102, 1)] {
+        let real32 = &mut import.od.objects.get_mut(&index).unwrap().subs[sub];
+        (real32.min, real32.max) = (String::new(), String::new());
+    }
     let (c, h) = gen_c::generate_upstream(&import.od, "ObjDict.h").unwrap();
     common::assert_same_tokens(&h, &common::read_asset("upstream/ObjDict.h"), "ObjDict.h");
     // Dictator leaves out the `(UNS8*)` cast on array definitions (not valid C).

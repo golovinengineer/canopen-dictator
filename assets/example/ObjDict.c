@@ -15,7 +15,7 @@ UNS8 ExampleDevice_Demo_unsigned8 = 0x2A;		/* Mapped at index 0x2005, subindex 0
 UNS16 ExampleDevice_Demo_unsigned16 = 0x3E8;		/* Mapped at index 0x2006, subindex 0x00 */
 UNS32 ExampleDevice_Demo_unsigned32 = 0x12345678;		/* Mapped at index 0x2007, subindex 0x00 */
 UNS64 ExampleDevice_Demo_unsigned64 = 0x123456789ABCDEF;		/* Mapped at index 0x2008, subindex 0x00 */
-REAL32 ExampleDevice_Demo_real32 = 1.500000;		/* Mapped at index 0x2009, subindex 0x00 */
+REAL32 ExampleDevice_Demo_real32 = 0x1;		/* Mapped at index 0x2009, subindex 0x00 */
 REAL64 ExampleDevice_Demo_real64 = -2.250000;		/* Mapped at index 0x200A, subindex 0x00 */
 char ExampleDevice_Demo_visible_string[10] = "hello";		/* Mapped at index 0x200B, subindex 0x00 */
 char ExampleDevice_Demo_octet_string[11] = "01 02 03 04";		/* Mapped at index 0x200C, subindex 0x00 */
@@ -37,7 +37,7 @@ REAL32 ExampleDevice_Demo_record_Gain = 0.500000;		/* Mapped at index 0x2101, su
 UNS8 ExampleDevice_Demo_record_Compatibility_Entry = 0x0;		/* Mapped at index 0x2101, subindex 0x04 */
 UNS8 ExampleDevice_Demo_record_Enable = 0x1;		/* Mapped at index 0x2101, subindex 0x05 */
 char ExampleDevice_Demo_record_Label[10] = "axis";		/* Mapped at index 0x2101, subindex 0x06 */
-REAL32 ExampleDevice_Demo_parameters_Ratio = 0.750000;		/* Mapped at index 0x2102, subindex 0x01 */
+REAL32 ExampleDevice_Demo_parameters_Ratio = 0x0;		/* Mapped at index 0x2102, subindex 0x01 */
 UNS16 ExampleDevice_Demo_parameters_Timeout = 0x1F4;		/* Mapped at index 0x2102, subindex 0x02 */
 UNS8 ExampleDevice_Demo_parameters_Mode = 0x2;		/* Mapped at index 0x2102, subindex 0x03 */
 UNS8 ExampleDevice_Read_input_8_bit_Input_1 = 0x0;		/* Mapped at index 0x6000, subindex 0x01 */
@@ -50,12 +50,42 @@ UNS8 ExampleDevice_Write_output_8_bit_Output_2 = 0x0;		/* Mapped at index 0x6200
 /**************************************************************************/
 
 #define valueRange_EMC 0x9F /* Type for index 0x1003 subindex 0x00 (only set of value 0 is possible) */
+#define ExampleDevice_valueRange_1 0xA0 /* Type INTEGER8, -10 < value < 10 */
+#define ExampleDevice_valueRange_2 0xA1 /* Type UNS16, 0 < value < 2000 */
+#define ExampleDevice_valueRange_3 0xA2 /* Type REAL32, -100 < value < 100 */
+#define ExampleDevice_valueRange_4 0xA3 /* Type INTEGER32, -1000000 < value < 1000000 */
+#define ExampleDevice_valueRange_5 0xA4 /* Type REAL32, 0 < value < 1 */
+#define ExampleDevice_valueRange_6 0xA5 /* Type UNS8, 0 < value < 3 */
 UNS32 ExampleDevice_valueRangeTest (UNS8 typeValue, void * value)
 {
   switch (typeValue) {
     case valueRange_EMC:
       if (*(UNS8*)value != (UNS8)0) return OD_VALUE_RANGE_EXCEEDED;
       break;
+    case ExampleDevice_valueRange_1:
+      if (*(INTEGER8*)value < (INTEGER8)-10) return OD_VALUE_TOO_LOW;
+      if (*(INTEGER8*)value > (INTEGER8)10) return OD_VALUE_TOO_HIGH;
+    break;
+    case ExampleDevice_valueRange_2:
+      /* Negative or null low limit ignored because of unsigned type */;
+      if (*(UNS16*)value > (UNS16)2000) return OD_VALUE_TOO_HIGH;
+    break;
+    case ExampleDevice_valueRange_3:
+      if (*(REAL32*)value < (REAL32)-100) return OD_VALUE_TOO_LOW;
+      if (*(REAL32*)value > (REAL32)100) return OD_VALUE_TOO_HIGH;
+    break;
+    case ExampleDevice_valueRange_4:
+      if (*(INTEGER32*)value < (INTEGER32)-1000000) return OD_VALUE_TOO_LOW;
+      if (*(INTEGER32*)value > (INTEGER32)1000000) return OD_VALUE_TOO_HIGH;
+    break;
+    case ExampleDevice_valueRange_5:
+      if (*(REAL32*)value < (REAL32)0) return OD_VALUE_TOO_LOW;
+      if (*(REAL32*)value > (REAL32)1) return OD_VALUE_TOO_HIGH;
+    break;
+    case ExampleDevice_valueRange_6:
+      /* Negative or null low limit ignored because of unsigned type */;
+      if (*(UNS8*)value > (UNS8)3) return OD_VALUE_TOO_HIGH;
+    break;
   }
   return 0;
 }
@@ -716,7 +746,7 @@ $$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
 /* index 0x2001 :   Mapped variable Demo integer8 */
                     const CONSTSTORE subindex ExampleDevice_Index2001[] = 
                      {
-                       { RW, int8, sizeof (INTEGER8), .pObject=&ExampleDevice_Demo_integer8 }
+                       { RW, valueRange_1, sizeof (INTEGER8), .pObject=&ExampleDevice_Demo_integer8 }
                      };
 
 /* index 0x2002 :   Mapped variable Demo integer16 */
@@ -750,7 +780,7 @@ $$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
                      };
                     const CONSTSTORE subindex ExampleDevice_Index2006[] = 
                      {
-                       { RW, uint16, sizeof (UNS16), .pObject=&ExampleDevice_Demo_unsigned16 }
+                       { RW, valueRange_2, sizeof (UNS16), .pObject=&ExampleDevice_Demo_unsigned16 }
                      };
 
 /* index 0x2007 :   Mapped variable Demo unsigned32 */
@@ -768,7 +798,7 @@ $$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
 /* index 0x2009 :   Mapped variable Demo real32 */
                     const CONSTSTORE subindex ExampleDevice_Index2009[] = 
                      {
-                       { RW, real32, sizeof (REAL32), .pObject=&ExampleDevice_Demo_real32 }
+                       { RW, valueRange_3, sizeof (REAL32), .pObject=&ExampleDevice_Demo_real32 }
                      };
 
 /* index 0x200A :   Mapped variable Demo real64 */
@@ -844,7 +874,7 @@ $$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
                      {
                        { RO, uint8, sizeof (UNS8), .pObject=&ExampleDevice_highestSubIndex_obj2101 },
                        { RO, uint8, sizeof (UNS8), .pObject=&ExampleDevice_Demo_record_Status },
-                       { RW, int32, sizeof (INTEGER32), .pObject=&ExampleDevice_Demo_record_Position },
+                       { RW, valueRange_4, sizeof (INTEGER32), .pObject=&ExampleDevice_Demo_record_Position },
                        { RW, real32, sizeof (REAL32), .pObject=&ExampleDevice_Demo_record_Gain },
                        { RW, uint8, sizeof (UNS8), .pObject=&ExampleDevice_Demo_record_Compatibility_Entry },
                        { RW, boolean, sizeof (UNS8), .pObject=&ExampleDevice_Demo_record_Enable },
@@ -863,9 +893,9 @@ $$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
                     const CONSTSTORE subindex ExampleDevice_Index2102[] = 
                      {
                        { RO, uint8, sizeof (UNS8), .pObject=&ExampleDevice_highestSubIndex_obj2102 },
-                       { RW|TO_BE_SAVE, real32, sizeof (REAL32), .pObject=&ExampleDevice_Demo_parameters_Ratio },
+                       { RW|TO_BE_SAVE, valueRange_5, sizeof (REAL32), .pObject=&ExampleDevice_Demo_parameters_Ratio },
                        { RW|TO_BE_SAVE, uint16, sizeof (UNS16), .pObject=&ExampleDevice_Demo_parameters_Timeout },
-                       { RW|TO_BE_SAVE, uint8, sizeof (UNS8), .pObject=&ExampleDevice_Demo_parameters_Mode }
+                       { RW|TO_BE_SAVE, valueRange_6, sizeof (UNS8), .pObject=&ExampleDevice_Demo_parameters_Mode }
                      };
 
 /* index 0x6000 :   Mapped variable Read input 8-bit */

@@ -17,7 +17,8 @@ pub enum Py {
     None,
     Bool(bool),
     Int(i128),
-    /// Kept as written (`1.5`, `1e-05`).
+    /// As Python's `repr` writes it (`1.5`, `0.0`, `1e-05`); gnosis writes a
+    /// whole number as `0.`, which the pickle reader and writer translate.
     Float(String),
     Str(String),
     List(Vec<Py>),
@@ -110,7 +111,10 @@ impl<'a, 'input> Pickle<'a, 'input> {
                 let t = raw.trim().trim_end_matches(['L', 'l']);
                 match t.parse::<i128>() {
                     Ok(i) => Py::Int(i),
-                    Err(_) if t.parse::<f64>().is_ok() => Py::Float(t.to_string()),
+                    Err(_) if t.parse::<f64>().is_ok() => match t.strip_suffix('.') {
+                        Some(whole) => Py::Float(format!("{whole}.0")),
+                        None => Py::Float(t.to_string()),
+                    },
                     Err(_) => bail!("unsupported number {raw:?}"),
                 }
             }
@@ -280,7 +284,13 @@ impl Writer {
             }
             Py::Bool(b) => self.out += &scalar(if *b { "True" } else { "False" }, ""),
             Py::Int(i) => self.out += &scalar("numeric", &i.to_string()),
-            Py::Float(f) => self.out += &scalar("numeric", &escape(f)),
+            Py::Float(f) => {
+                let f = f
+                    .strip_suffix('0')
+                    .filter(|w| w.ends_with('.'))
+                    .unwrap_or(f);
+                self.out += &scalar("numeric", &escape(f))
+            }
             Py::Str(t) => self.out += &scalar("string", &safe_string(t)),
             Py::List(items) => {
                 let id = self.id();
