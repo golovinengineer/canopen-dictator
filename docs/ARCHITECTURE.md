@@ -192,8 +192,7 @@ Names, types and access come from the file's `Profile` / `DS302` /
 - a VAR's sub name is replaced by the entry name (the project file keeps one
   name per VAR; differs for 0x1006 in the DS-301 table);
 - per-entry `buffer_size` is dropped with a warning; user value-range types
-  (0x00A0+) and 24/40/48/56-bit or TIME types fail the import, same gaps as
-  the C generator;
+  (0x00A0+) fail the import, same gap as the C generator;
 - objects that were disabled in the XDD never reached the `.od`, so an `.od`
   import has fewer objects than the XDD import of the same project.
 

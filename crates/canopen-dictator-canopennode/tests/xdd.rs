@@ -245,14 +245,33 @@ fn boot_up_flags_round_trip() {
 }
 
 #[test]
-fn unsupported_integer_type_is_refused() {
+fn odd_types_round_trip_as_bitstrings() {
     let mut od = sample_xdd();
-    od.objects.get_mut(&0x2000).unwrap().subs[0].data_type = DataType::U24;
-    let err = xdd::generate(&od, "example.xdd").unwrap_err().to_string();
-    assert_eq!(
-        err,
-        "not exported: 0x2000: an XDD can't carry UNSIGNED24 yet"
+    let u24 = &mut od.objects.get_mut(&0x2000).unwrap().subs[0];
+    u24.data_type = DataType::U24;
+    u24.default = "1193046".into();
+    let i40 = &mut od.objects.get_mut(&0x2001).unwrap().subs[0];
+    i40.data_type = DataType::I40;
+    i40.default = "-1".into();
+    let tod = &mut od.objects.get_mut(&0x2002).unwrap().subs[0];
+    tod.data_type = DataType::TimeOfDay;
+    tod.default.clear();
+    let i56 = &mut od.objects.get_mut(&0x2101).unwrap().subs[1];
+    i56.data_type = DataType::I56;
+    i56.default = "-2".into();
+
+    let text = assert_round_trip(&od, "example.xdd");
+    assert!(text.contains("<BITSTRING />"), "{text}");
+    assert!(
+        text.contains("<q1:defaultValue value=\"56 34 12\" />"),
+        "{text}"
     );
+    assert!(
+        text.contains("<q1:defaultValue value=\"FF FF FF FF FF\" />"),
+        "{text}"
+    );
+    assert!(text.contains("dataType=\"0016\""), "{text}");
+    assert!(text.contains("dataType=\"0014\""), "{text}");
 }
 
 /// Control characters XML 1.0 can't carry stop the export; a DOMAIN default
