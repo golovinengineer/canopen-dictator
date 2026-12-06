@@ -197,6 +197,14 @@ fn xdd_export_round_trips_and_matches_canopeneditor() {
     ));
 }
 
+#[test]
+fn no_access_round_trips() {
+    let mut od = sample_xdd();
+    od.objects.get_mut(&0x2000).unwrap().subs[0].access = Access::No;
+    let text = assert_round_trip(&od, "no-access.xdd");
+    assert!(text.contains("access=\"noAccess\""), "{text}");
+}
+
 /// CANopenNode's own profile, with 22 disabled objects.
 #[test]
 fn canopennode_profile_round_trips() {

@@ -91,6 +91,7 @@ fn sub_object(s: &Section, sub: u8, ctx: &str) -> Result<SubObject> {
         .and_then(DataType::from_cia_index)
         .ok_or_else(|| anyhow!("{ctx}: unsupported DataType {:?}", text(s, "datatype")))?;
     let access = Access::from_short(&text(s, "accesstype").to_ascii_lowercase())
+        .filter(|a| *a != Access::No)
         .ok_or_else(|| anyhow!("{ctx}: unsupported AccessType {:?}", text(s, "accesstype")))?;
     // Kept as written, except octal integers, which the model reads as decimal.
     let value = |key| match octal(&text(s, key)) {

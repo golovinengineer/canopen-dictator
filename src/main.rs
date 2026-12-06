@@ -186,6 +186,15 @@ fn export(args: &[String], check: bool) -> Result<()> {
     if outputs.iter().any(|(kind, _)| kind == "--xdd") {
         warnings.extend(xdd::warnings(&od));
     }
+    // --c is CanFestival C here: canopennode turned it into --canopennode.
+    if outputs.iter().any(|(kind, _)| {
+        matches!(
+            kind.as_str(),
+            "--c" | "--od" | "--dcf" | "--eds" | "--cia-dcf"
+        )
+    }) {
+        warnings.extend(od.without_no_access()?.1);
+    }
     let failed = strict && !warnings.is_empty();
     print_warnings(warnings);
     if failed {

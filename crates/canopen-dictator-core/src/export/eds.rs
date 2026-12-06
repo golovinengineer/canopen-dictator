@@ -5,6 +5,8 @@
 
 use std::fmt::Write as _;
 
+use anyhow::Result;
+
 use crate::model::*;
 
 const BAUD_RATES: [u32; 8] = [10, 20, 50, 125, 250, 500, 800, 1000];
@@ -41,7 +43,14 @@ fn id_number(s: &str) -> String {
 /// `dcf` is the node id when writing a DCF.
 fn write_value(o: &mut String, s: &SubObject, dcf: Option<u8>) {
     let _ = writeln!(o, "DataType=0x{:04X}", s.data_type.cia_index());
-    let _ = writeln!(o, "AccessType={}", s.access.short());
+    let _ = writeln!(
+        o,
+        "AccessType={}",
+        match s.access {
+            Access::No => unreachable!("no-access objects were filtered before EDS export"),
+            a => a.short(),
+        }
+    );
     if !s.max.is_empty() {
         let _ = writeln!(o, "HighLimit={}", s.max);
     }
@@ -138,14 +147,16 @@ fn write_group(o: &mut String, title: &str, objects: &[(u16, &Object)], dcf: Opt
     }
 }
 
-pub fn generate(od: &ObjectDictionary, file_name: &str) -> String {
-    write_file(od, file_name, None)
+pub fn generate(od: &ObjectDictionary, file_name: &str) -> Result<String> {
+    let (od, _) = od.without_no_access()?;
+    Ok(write_file(&od, file_name, None))
 }
 
 /// A DCF: the EDS with the project's node id, node name, lowest baud rate
 /// and `$NODEID` evaluated defaults as the configured values.
-pub fn generate_dcf(od: &ObjectDictionary, file_name: &str) -> String {
-    write_file(od, file_name, Some(od.canfestival.node_id))
+pub fn generate_dcf(od: &ObjectDictionary, file_name: &str) -> Result<String> {
+    let (od, _) = od.without_no_access()?;
+    Ok(write_file(&od, file_name, Some(od.canfestival.node_id)))
 }
 
 fn write_file(od: &ObjectDictionary, file_name: &str, dcf: Option<u8>) -> String {

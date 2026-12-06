@@ -102,6 +102,7 @@ pub(crate) fn sub_def(name: &str, t: DataType, access: Access, pdo: bool) -> Py 
         Access::Wo => "wo",
         Access::Rw | Access::Rwr | Access::Rww => "rw",
         Access::Const => "const",
+        Access::No => unreachable!("no-access objects were filtered before CanFestival export"),
     };
     Py::Dict(vec![
         (s("name"), s(name)),
@@ -113,6 +114,7 @@ pub(crate) fn sub_def(name: &str, t: DataType, access: Access, pdo: bool) -> Py 
 
 /// The `node.Node` object for `od`.
 pub fn to_node(od: &ObjectDictionary) -> Result<Py> {
+    let (od, _) = od.without_no_access()?;
     let cf = &od.canfestival;
     let mut dictionary = Vec::new();
     let mut user_mapping = Vec::new();

@@ -77,6 +77,7 @@ fn access_from_model(a: Access) -> &'static str {
         Access::Wo => "WO",
         Access::Rw | Access::Rwr | Access::Rww => "RW",
         Access::Const => "CONST",
+        Access::No => unreachable!("no-access objects were filtered before CanFestival export"),
     }
 }
 

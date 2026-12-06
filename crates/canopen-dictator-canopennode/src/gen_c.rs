@@ -245,11 +245,12 @@ fn var(s: &SubObject) -> Result<Var> {
             (None, Some(init), size)
         }
     };
-    let mut attribute = vec![match s.access {
-        Access::Ro | Access::Const => "ODA_SDO_R",
-        Access::Wo => "ODA_SDO_W",
-        Access::Rw | Access::Rwr | Access::Rww => "ODA_SDO_RW",
-    }];
+    let mut attribute = match s.access {
+        Access::Ro | Access::Const => vec!["ODA_SDO_R"],
+        Access::Wo => vec!["ODA_SDO_W"],
+        Access::Rw | Access::Rwr | Access::Rww => vec!["ODA_SDO_RW"],
+        Access::No => Vec::new(),
+    };
     match s.pdo {
         PdoMapping::Tpdo => attribute.push("ODA_TPDO"),
         PdoMapping::Rpdo => attribute.push("ODA_RPDO"),
@@ -268,7 +269,11 @@ fn var(s: &SubObject) -> Result<Var> {
         len,
         init,
         data_length,
-        attribute: attribute.join(" | "),
+        attribute: if attribute.is_empty() {
+            "0".into()
+        } else {
+            attribute.join(" | ")
+        },
     })
 }
 

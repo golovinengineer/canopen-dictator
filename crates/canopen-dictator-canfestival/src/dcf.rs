@@ -51,6 +51,7 @@ pub fn generate(od: &ObjectDictionary, file_name: &str) -> Result<String> {
             let (ty, pdo) = (d.data_type.cia_index(), d.pdo as u8);
             let access = match d.access {
                 Access::Rwr | Access::Rww => "rw",
+                Access::No => unreachable!("no-access objects were filtered before DCF export"),
                 a => a.short(),
             };
             let v = value_text(v, index, d.data_type)?;

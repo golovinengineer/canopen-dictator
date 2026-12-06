@@ -27,6 +27,58 @@ fn odd_types_round_trip_through_project() {
 }
 
 #[test]
+fn no_access_round_trips() {
+    let mut od = common::sample_project();
+    od.objects.get_mut(&0x2000).unwrap().subs[0].access = Access::No;
+    let text = project::to_toml(&od);
+    assert!(text.contains("access = \"no\""));
+    assert_eq!(project::from_toml(&text).unwrap(), od);
+}
+
+#[test]
+fn without_no_access_drops_whole_objects_and_refuses_inconsistent_ones() {
+    let mut od = ObjectDictionary::new_default();
+    let mut hidden = Object::new("Hidden", ObjectKind::Record);
+    hidden.subs[0].access = Access::No;
+    hidden
+        .subs
+        .push(SubObject::new(1, "Value", DataType::U16, Access::No));
+    od.objects.insert(0x2000, hidden);
+    let (copy, warnings) = od.without_no_access().unwrap();
+    assert!(copy.objects[&0x2000].disabled);
+    assert_eq!(
+        warnings,
+        ["0x2000 Hidden: no access, left out of EDS, DCF and CanFestival exports"]
+    );
+
+    od.objects.get_mut(&0x2000).unwrap().subs[1].access = Access::Rw;
+    assert!(
+        od.without_no_access()
+            .unwrap_err()
+            .to_string()
+            .contains("only some sub-indexes")
+    );
+}
+
+#[test]
+fn without_no_access_refuses_pdo_mapping_of_dropped_object() {
+    let mut od = ObjectDictionary::new_default();
+    let mut hidden = Object::new("Hidden", ObjectKind::Var);
+    hidden.subs[0].access = Access::No;
+    od.objects.insert(0x2000, hidden);
+    let mut pdo = Object::new("TPDO mapping", ObjectKind::Record);
+    pdo.subs
+        .push(SubObject::new(1, "Mapped", DataType::U32, Access::Rw));
+    pdo.subs[1].default = "0x20000010".into();
+    od.objects.insert(0x1A00, pdo);
+    let err = od.without_no_access().unwrap_err().to_string();
+    assert!(
+        err.contains("0x2000 Hidden") && err.contains("PDO mapping 0x1A00 maps it"),
+        "{err}"
+    );
+}
+
+#[test]
 fn export_setup_round_trips() {
     let mut od = common::sample_project();
     od.export = ExportSetup {

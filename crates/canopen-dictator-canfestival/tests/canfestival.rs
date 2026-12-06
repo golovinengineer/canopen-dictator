@@ -4,7 +4,7 @@
 mod common;
 
 use canopen_dictator_canfestival::{dcf, gen_c, od};
-use canopen_dictator_core::model::{DataType, ObjectDictionary};
+use canopen_dictator_core::model::{Access, DataType, ObjectDictionary};
 
 /// `ObjDict.c/.h` were made by CanFestival's gen_cfile from `example.od`,
 /// which objdictedit imported from `example.eds` (see assets/example).
@@ -13,6 +13,16 @@ fn c_and_header_match_canfestival_output() {
     let (c, h) = gen_c::generate(&common::canfestival_project(), "ObjDict.h").unwrap();
     common::assert_same_tokens(&h, &common::read_asset("ObjDict.h"), "ObjDict.h");
     common::assert_same_tokens(&c, &common::read_asset("ObjDict.c"), "ObjDict.c");
+}
+
+#[test]
+fn no_access_object_is_left_out_of_c() {
+    let mut od = common::canfestival_project();
+    let (c, _) = gen_c::generate(&od, "ObjDict.h").unwrap();
+    assert!(c.contains("Index2000"));
+    od.objects.get_mut(&0x2000).unwrap().subs[0].access = Access::No;
+    let (c, _) = gen_c::generate(&od, "ObjDict.h").unwrap();
+    assert!(!c.contains("Index2000"), "{c}");
 }
 
 /// The checked-in example keeps a UNICODE_STRING object (0x200D), which
