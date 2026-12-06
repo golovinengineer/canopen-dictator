@@ -25,7 +25,8 @@ use anyhow::{Context, Result, anyhow, bail};
 use serde_json::{Map, Value};
 
 use crate::ds301;
-use crate::od::export::{mapping_entry, sub_def, table_default, type_default};
+use crate::node::range_capable;
+use crate::od::export::{mapping_entry, sub_def, sub_def_type, table_default, type_default};
 use crate::od::import::{Lookups, eval_base_formula, format_value, from_node};
 use crate::od::{self, Py};
 use canopen_dictator_core::eds::{Section, creation_time, num, sections};
@@ -48,7 +49,10 @@ pub fn generate(od: &ObjectDictionary, file_name: &str) -> Result<String> {
         let (name, structure, need) = lookups.name_structure_need(index)?;
         let var = |sub: u8, v: &Py| -> Result<(String, String)> {
             let d = lookups.sub(index, sub)?;
-            let (ty, pdo) = (d.data_type.cia_index(), d.pdo as u8);
+            let ty = lookups
+                .mapped_type(index, sub)
+                .unwrap_or(d.data_type.cia_index());
+            let pdo = d.pdo as u8;
             let access = match d.access {
                 Access::Rwr | Access::Rww => "rw",
                 Access::No => unreachable!("no-access objects were filtered before DCF export"),
@@ -273,7 +277,13 @@ fn required<'a>(s: &'a Section, name: &str, key: &str) -> Result<&'a str> {
 
 /// Name, type, access and PDO flag of a VAR or DOMAIN section, checked like
 /// `ParseEDSFile` and translated like `GenerateNode` (CONST -> ro).
-fn var(s: &Section, name: &str) -> Result<(String, DataType, Access, bool)> {
+/// (name, DataType as written, its type, access, PDO), a user value-range
+/// type resolved to its base type through `user`.
+fn var(
+    s: &Section,
+    name: &str,
+    user: &BTreeMap<u16, DataType>,
+) -> Result<(String, u16, DataType, Access, bool)> {
     let domain = num(s, "objecttype") == Some(2);
     let ty = match num(s, "datatype") {
         None if domain => 0xF,
@@ -281,8 +291,15 @@ fn var(s: &Section, name: &str) -> Result<(String, DataType, Access, bool)> {
         Some(_) => bail!("[{name}] a DOMAIN's DataType must be 0xF"),
         None => bail!("[{name}] DataType missing"),
     };
-    let ty = u16::try_from(ty).ok().and_then(DataType::from_cia_index);
-    let ty = ty.ok_or_else(|| anyhow!("[{name}] unsupported DataType {:?}", s["datatype"]))?;
+    let raw = u16::try_from(ty).ok();
+    let t = raw.and_then(|r| {
+        user.get(&r)
+            .copied()
+            .or_else(|| DataType::from_cia_index(r))
+    });
+    let (Some(raw), Some(t)) = (raw, t) else {
+        bail!("[{name}] unsupported DataType {:?}", s["datatype"]);
+    };
     let access = required(s, name, "AccessType")?.to_ascii_uppercase();
     let access = match access.as_str() {
         "RO" | "CONST" => Access::Ro,
@@ -291,7 +308,7 @@ fn var(s: &Section, name: &str) -> Result<(String, DataType, Access, bool)> {
         a => bail!("[{name}] unsupported AccessType {a}"),
     };
     let pname = required(s, name, "ParameterName")?.to_string();
-    Ok((pname, ty, access, num(s, "pdomapping") == Some(1)))
+    Ok((pname, raw, t, access, num(s, "pdomapping") == Some(1)))
 }
 
 /// `ParameterValue`, else `DefaultValue`, typed like `ParseEDSFile` and
@@ -376,10 +393,30 @@ pub fn parse(text: &str) -> Result<od::Import> {
         }
     }
 
+    // User value-range types: index -> base type (sub 1), when sub 2 and 3 hold the limits.
+    let user: BTreeMap<u16, DataType> = objects
+        .range(0xA0..=0xFF)
+        .filter(|(_, subs)| subs.contains_key(&Some(2)) && subs.contains_key(&Some(3)))
+        .filter_map(|(&i, subs)| {
+            let t = num(subs.get(&Some(1))?.1, "defaultvalue")?;
+            Some((i, DataType::from_cia_index(u16::try_from(t).ok()?)?))
+        })
+        .filter(|(_, t)| range_capable(*t))
+        .collect();
     let mut warnings = Vec::new();
     let (mut dictionary, mut mapping) = (Vec::new(), BTreeMap::new());
     for (&index, sections) in &objects {
         let key = Py::Int(index.into());
+        if let Some(&t) = user.get(&index) {
+            let mut limit = |sub| -> Result<Py> {
+                let (name, s) = sections[&Some(sub)];
+                value(s, name, t, &mut warnings)?
+                    .ok_or_else(|| anyhow!("[{name}] the limit has no value"))
+            };
+            let ty = Py::Int(t.cia_index().into());
+            dictionary.push((key, Py::List(vec![ty, limit(2)?, limit(3)?])));
+            continue;
+        }
         if index < 0x1000 {
             // from_node warns about these and skips them.
             dictionary.push((key, Py::None));
@@ -418,9 +455,9 @@ pub fn parse(text: &str) -> Result<od::Import> {
         for (sub, s) in subs {
             let (def, v) = match s {
                 Some(&(name, s)) => {
-                    let (pname, t, access, pdo) = var(s, name)?;
+                    let (pname, ty, t, access, pdo) = var(s, name, &user)?;
                     let v = value(s, name, t, &mut warnings)?.unwrap_or_else(|| default(sub, t));
-                    (sub_def(&pname, t, access, pdo), v)
+                    (sub_def_type(&pname, ty, access, pdo), v)
                 }
                 None => (
                     sub_def("Compatibility Entry", DataType::U8, Access::Rw, false),

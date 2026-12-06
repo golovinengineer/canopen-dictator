@@ -4,11 +4,11 @@ FileVersion=1
 FileRevision=1
 EDSVersion=4.0
 Description=
-CreationTime=12:35AM
-CreationDate=12-03-2026
+CreationTime=07:39PM
+CreationDate=12-06-2026
 CreatedBy=CANFestival
-ModificationTime=12:35AM
-ModificationDate=12-03-2026
+ModificationTime=07:39PM
+ModificationDate=12-06-2026
 ModifiedBy=CANFestival
 
 [DeviceInfo]
@@ -115,42 +115,270 @@ DefaultValue=0
 PDOMapping=0
 
 [OptionalObjects]
-SupportedObjects=35
-1=0x1003
-2=0x1005
-3=0x1006
-4=0x1007
-5=0x1008
-6=0x1009
-7=0x100A
-8=0x1010
-9=0x1011
-10=0x1012
-11=0x1014
-12=0x1015
-13=0x1016
-14=0x1017
-15=0x1019
-16=0x1200
-17=0x1280
-18=0x1400
-19=0x1401
-20=0x1402
-21=0x1403
-22=0x1600
-23=0x1601
-24=0x1602
-25=0x1603
-26=0x1800
-27=0x1801
-28=0x1802
-29=0x1803
-30=0x1A00
-31=0x1A01
-32=0x1A02
-33=0x1A03
-34=0x6000
-35=0x6200
+SupportedObjects=41
+1=0x00A0
+2=0x00A1
+3=0x00A2
+4=0x00A3
+5=0x00A4
+6=0x00A5
+7=0x1003
+8=0x1005
+9=0x1006
+10=0x1007
+11=0x1008
+12=0x1009
+13=0x100A
+14=0x1010
+15=0x1011
+16=0x1012
+17=0x1014
+18=0x1015
+19=0x1016
+20=0x1017
+21=0x1019
+22=0x1200
+23=0x1280
+24=0x1400
+25=0x1401
+26=0x1402
+27=0x1403
+28=0x1600
+29=0x1601
+30=0x1602
+31=0x1603
+32=0x1800
+33=0x1801
+34=0x1802
+35=0x1803
+36=0x1A00
+37=0x1A01
+38=0x1A02
+39=0x1A03
+40=0x6000
+41=0x6200
+
+[A0]
+ParameterName=INTEGER8[-10-10]
+ObjectType=0x9
+SubNumber=4
+
+[A0sub0]
+ParameterName=Number of Entries
+ObjectType=0x7
+DataType=0x0005
+AccessType=ro
+DefaultValue=3
+PDOMapping=0
+
+[A0sub1]
+ParameterName=Type
+ObjectType=0x7
+DataType=0x0005
+AccessType=ro
+DefaultValue=2
+PDOMapping=0
+
+[A0sub2]
+ParameterName=Minimum Value
+ObjectType=0x7
+DataType=0x0002
+AccessType=ro
+DefaultValue=-10
+PDOMapping=0
+
+[A0sub3]
+ParameterName=Maximum Value
+ObjectType=0x7
+DataType=0x0002
+AccessType=ro
+DefaultValue=10
+PDOMapping=0
+
+[A1]
+ParameterName=UNSIGNED16[0-2000]
+ObjectType=0x9
+SubNumber=4
+
+[A1sub0]
+ParameterName=Number of Entries
+ObjectType=0x7
+DataType=0x0005
+AccessType=ro
+DefaultValue=3
+PDOMapping=0
+
+[A1sub1]
+ParameterName=Type
+ObjectType=0x7
+DataType=0x0005
+AccessType=ro
+DefaultValue=6
+PDOMapping=0
+
+[A1sub2]
+ParameterName=Minimum Value
+ObjectType=0x7
+DataType=0x0006
+AccessType=ro
+DefaultValue=0
+PDOMapping=0
+
+[A1sub3]
+ParameterName=Maximum Value
+ObjectType=0x7
+DataType=0x0006
+AccessType=ro
+DefaultValue=2000
+PDOMapping=0
+
+[A2]
+ParameterName=REAL32[-100-100]
+ObjectType=0x9
+SubNumber=4
+
+[A2sub0]
+ParameterName=Number of Entries
+ObjectType=0x7
+DataType=0x0005
+AccessType=ro
+DefaultValue=3
+PDOMapping=0
+
+[A2sub1]
+ParameterName=Type
+ObjectType=0x7
+DataType=0x0005
+AccessType=ro
+DefaultValue=8
+PDOMapping=0
+
+[A2sub2]
+ParameterName=Minimum Value
+ObjectType=0x7
+DataType=0x0008
+AccessType=ro
+DefaultValue=-100
+PDOMapping=0
+
+[A2sub3]
+ParameterName=Maximum Value
+ObjectType=0x7
+DataType=0x0008
+AccessType=ro
+DefaultValue=100
+PDOMapping=0
+
+[A3]
+ParameterName=INTEGER32[-1000000-1000000]
+ObjectType=0x9
+SubNumber=4
+
+[A3sub0]
+ParameterName=Number of Entries
+ObjectType=0x7
+DataType=0x0005
+AccessType=ro
+DefaultValue=3
+PDOMapping=0
+
+[A3sub1]
+ParameterName=Type
+ObjectType=0x7
+DataType=0x0005
+AccessType=ro
+DefaultValue=4
+PDOMapping=0
+
+[A3sub2]
+ParameterName=Minimum Value
+ObjectType=0x7
+DataType=0x0004
+AccessType=ro
+DefaultValue=-1000000
+PDOMapping=0
+
+[A3sub3]
+ParameterName=Maximum Value
+ObjectType=0x7
+DataType=0x0004
+AccessType=ro
+DefaultValue=1000000
+PDOMapping=0
+
+[A4]
+ParameterName=REAL32[0-1]
+ObjectType=0x9
+SubNumber=4
+
+[A4sub0]
+ParameterName=Number of Entries
+ObjectType=0x7
+DataType=0x0005
+AccessType=ro
+DefaultValue=3
+PDOMapping=0
+
+[A4sub1]
+ParameterName=Type
+ObjectType=0x7
+DataType=0x0005
+AccessType=ro
+DefaultValue=8
+PDOMapping=0
+
+[A4sub2]
+ParameterName=Minimum Value
+ObjectType=0x7
+DataType=0x0008
+AccessType=ro
+DefaultValue=0
+PDOMapping=0
+
+[A4sub3]
+ParameterName=Maximum Value
+ObjectType=0x7
+DataType=0x0008
+AccessType=ro
+DefaultValue=1
+PDOMapping=0
+
+[A5]
+ParameterName=UNSIGNED8[0-3]
+ObjectType=0x9
+SubNumber=4
+
+[A5sub0]
+ParameterName=Number of Entries
+ObjectType=0x7
+DataType=0x0005
+AccessType=ro
+DefaultValue=3
+PDOMapping=0
+
+[A5sub1]
+ParameterName=Type
+ObjectType=0x7
+DataType=0x0005
+AccessType=ro
+DefaultValue=5
+PDOMapping=0
+
+[A5sub2]
+ParameterName=Minimum Value
+ObjectType=0x7
+DataType=0x0005
+AccessType=ro
+DefaultValue=0
+PDOMapping=0
+
+[A5sub3]
+ParameterName=Maximum Value
+ObjectType=0x7
+DataType=0x0005
+AccessType=ro
+DefaultValue=3
+PDOMapping=0
 
 [1003]
 ParameterName=Pre-defined Error Field
@@ -1602,7 +1830,7 @@ PDOMapping=1
 [2001]
 ParameterName=Demo integer8
 ObjectType=0x7
-DataType=0x0002
+DataType=0x00A0
 AccessType=rw
 DefaultValue=-5
 PDOMapping=1
@@ -1642,7 +1870,7 @@ PDOMapping=1
 [2006]
 ParameterName=Demo unsigned16
 ObjectType=0x7
-DataType=0x0006
+DataType=0x00A1
 AccessType=rw
 DefaultValue=1000
 PDOMapping=1
@@ -1666,7 +1894,7 @@ PDOMapping=0
 [2009]
 ParameterName=Demo real32
 ObjectType=0x7
-DataType=0x0008
+DataType=0x00A2
 AccessType=rw
 DefaultValue=1.5
 PDOMapping=0
@@ -1828,7 +2056,7 @@ PDOMapping=1
 [2101sub2]
 ParameterName=Position
 ObjectType=0x7
-DataType=0x0004
+DataType=0x00A3
 AccessType=rw
 DefaultValue=0
 PDOMapping=1
@@ -1873,7 +2101,7 @@ PDOMapping=0
 [2102sub1]
 ParameterName=Ratio
 ObjectType=0x7
-DataType=0x0008
+DataType=0x00A4
 AccessType=rw
 DefaultValue=0.75
 PDOMapping=0
@@ -1889,7 +2117,7 @@ PDOMapping=0
 [2102sub3]
 ParameterName=Mode
 ObjectType=0x7
-DataType=0x0005
+DataType=0x00A5
 AccessType=rw
 DefaultValue=2
 PDOMapping=0
@@ -1913,4 +2141,4 @@ DefaultStringSize=10
 0x6200={"comment": "", "save": false, "callback": true}
 
 [CanFestivalUserMapping]
-UserMapping={"0x6000": {"name": "Read input 8-bit", "struct": 3, "need": false, "values": [{"name": "Number of Entries", "type": 5, "access": "ro", "pdo": false}, {"name": "Input 1", "type": 5, "access": "ro", "pdo": true}, {"name": "Input 2", "type": 5, "access": "ro", "pdo": true}]}, "0x6200": {"name": "Write output 8-bit", "struct": 3, "need": false, "values": [{"name": "Number of Entries", "type": 5, "access": "ro", "pdo": false}, {"name": "Output 1", "type": 5, "access": "rw", "pdo": true}, {"name": "Output 2", "type": 5, "access": "rw", "pdo": true}]}, "0x2000": {"name": "Demo boolean", "struct": 1, "need": false, "values": [{"name": "Demo boolean", "type": 1, "access": "rw", "pdo": true}]}, "0x2001": {"name": "Demo integer8", "struct": 1, "need": false, "values": [{"name": "Demo integer8", "type": 2, "access": "rw", "pdo": true}]}, "0x2002": {"name": "Demo integer16", "struct": 1, "need": false, "values": [{"name": "Demo integer16", "type": 3, "access": "rw", "pdo": true}]}, "0x2003": {"name": "Demo integer32", "struct": 1, "need": false, "values": [{"name": "Demo integer32", "type": 4, "access": "rw", "pdo": true}]}, "0x2004": {"name": "Demo integer64", "struct": 1, "need": false, "values": [{"name": "Demo integer64", "type": 21, "access": "rw", "pdo": false}]}, "0x2005": {"name": "Demo unsigned8", "struct": 1, "need": false, "values": [{"name": "Demo unsigned8", "type": 5, "access": "ro", "pdo": true}]}, "0x2006": {"name": "Demo unsigned16", "struct": 1, "need": false, "values": [{"name": "Demo unsigned16", "type": 6, "access": "rw", "pdo": true}]}, "0x2007": {"name": "Demo unsigned32", "struct": 1, "need": false, "values": [{"name": "Demo unsigned32", "type": 7, "access": "rw", "pdo": true}]}, "0x2008": {"name": "Demo unsigned64", "struct": 1, "need": false, "values": [{"name": "Demo unsigned64", "type": 27, "access": "rw", "pdo": false}]}, "0x2009": {"name": "Demo real32", "struct": 1, "need": false, "values": [{"name": "Demo real32", "type": 8, "access": "rw", "pdo": false}]}, "0x200A": {"name": "Demo real64", "struct": 1, "need": false, "values": [{"name": "Demo real64", "type": 17, "access": "rw", "pdo": false}]}, "0x200B": {"name": "Demo visible string", "struct": 1, "need": false, "values": [{"name": "Demo visible string", "type": 9, "access": "rw", "pdo": false}]}, "0x200C": {"name": "Demo octet string", "struct": 1, "need": false, "values": [{"name": "Demo octet string", "type": 10, "access": "rw", "pdo": false}]}, "0x200F": {"name": "Demo constant", "struct": 1, "need": false, "values": [{"name": "Demo constant", "type": 6, "access": "ro", "pdo": false}]}, "0x2010": {"name": "Demo write only", "struct": 1, "need": false, "values": [{"name": "Demo write only", "type": 7, "access": "wo", "pdo": false}]}, "0x2011": {"name": "Demo node-id formula", "struct": 1, "need": false, "values": [{"name": "Demo node-id formula", "type": 7, "access": "ro", "pdo": false}]}, "0x2012": {"name": "Demo persistent value", "struct": 1, "need": false, "values": [{"name": "Demo persistent value", "type": 7, "access": "rw", "pdo": false}]}, "0x2100": {"name": "Demo array", "struct": 3, "need": false, "values": [{"name": "Number of Entries", "type": 5, "access": "ro", "pdo": false}, {"name": "Demo array 1", "type": 3, "access": "rw", "pdo": true}, {"name": "Demo array 2", "type": 3, "access": "rw", "pdo": true}, {"name": "Demo array 3", "type": 3, "access": "rw", "pdo": true}, {"name": "Demo array 4", "type": 3, "access": "rw", "pdo": true}, {"name": "Demo array 5", "type": 3, "access": "rw", "pdo": true}, {"name": "Demo array 6", "type": 3, "access": "rw", "pdo": true}, {"name": "Demo array 7", "type": 3, "access": "rw", "pdo": true}, {"name": "Demo array 8", "type": 3, "access": "rw", "pdo": true}]}, "0x2101": {"name": "Demo record", "struct": 3, "need": false, "values": [{"name": "Number of Entries", "type": 5, "access": "ro", "pdo": false}, {"name": "Status", "type": 5, "access": "ro", "pdo": true}, {"name": "Position", "type": 4, "access": "rw", "pdo": true}, {"name": "Gain", "type": 8, "access": "rw", "pdo": false}, {"name": "Compatibility Entry", "type": 5, "access": "rw", "pdo": false}, {"name": "Enable", "type": 1, "access": "rw", "pdo": false}, {"name": "Label", "type": 9, "access": "rw", "pdo": false}]}, "0x2102": {"name": "Demo parameters", "struct": 3, "need": false, "values": [{"name": "Number of Entries", "type": 5, "access": "ro", "pdo": false}, {"name": "Ratio", "type": 8, "access": "rw", "pdo": false}, {"name": "Timeout", "type": 6, "access": "rw", "pdo": false}, {"name": "Mode", "type": 5, "access": "rw", "pdo": false}]}}
+UserMapping={"0x6000": {"name": "Read input 8-bit", "struct": 3, "need": false, "values": [{"name": "Number of Entries", "type": 5, "access": "ro", "pdo": false}, {"name": "Input 1", "type": 5, "access": "ro", "pdo": true}, {"name": "Input 2", "type": 5, "access": "ro", "pdo": true}]}, "0x6200": {"name": "Write output 8-bit", "struct": 3, "need": false, "values": [{"name": "Number of Entries", "type": 5, "access": "ro", "pdo": false}, {"name": "Output 1", "type": 5, "access": "rw", "pdo": true}, {"name": "Output 2", "type": 5, "access": "rw", "pdo": true}]}, "0x2000": {"name": "Demo boolean", "struct": 1, "need": false, "values": [{"name": "Demo boolean", "type": 1, "access": "rw", "pdo": true}]}, "0x2001": {"name": "Demo integer8", "struct": 1, "need": false, "values": [{"name": "Demo integer8", "type": 160, "access": "rw", "pdo": true}]}, "0x2002": {"name": "Demo integer16", "struct": 1, "need": false, "values": [{"name": "Demo integer16", "type": 3, "access": "rw", "pdo": true}]}, "0x2003": {"name": "Demo integer32", "struct": 1, "need": false, "values": [{"name": "Demo integer32", "type": 4, "access": "rw", "pdo": true}]}, "0x2004": {"name": "Demo integer64", "struct": 1, "need": false, "values": [{"name": "Demo integer64", "type": 21, "access": "rw", "pdo": false}]}, "0x2005": {"name": "Demo unsigned8", "struct": 1, "need": false, "values": [{"name": "Demo unsigned8", "type": 5, "access": "ro", "pdo": true}]}, "0x2006": {"name": "Demo unsigned16", "struct": 1, "need": false, "values": [{"name": "Demo unsigned16", "type": 161, "access": "rw", "pdo": true}]}, "0x2007": {"name": "Demo unsigned32", "struct": 1, "need": false, "values": [{"name": "Demo unsigned32", "type": 7, "access": "rw", "pdo": true}]}, "0x2008": {"name": "Demo unsigned64", "struct": 1, "need": false, "values": [{"name": "Demo unsigned64", "type": 27, "access": "rw", "pdo": false}]}, "0x2009": {"name": "Demo real32", "struct": 1, "need": false, "values": [{"name": "Demo real32", "type": 162, "access": "rw", "pdo": false}]}, "0x200A": {"name": "Demo real64", "struct": 1, "need": false, "values": [{"name": "Demo real64", "type": 17, "access": "rw", "pdo": false}]}, "0x200B": {"name": "Demo visible string", "struct": 1, "need": false, "values": [{"name": "Demo visible string", "type": 9, "access": "rw", "pdo": false}]}, "0x200C": {"name": "Demo octet string", "struct": 1, "need": false, "values": [{"name": "Demo octet string", "type": 10, "access": "rw", "pdo": false}]}, "0x200F": {"name": "Demo constant", "struct": 1, "need": false, "values": [{"name": "Demo constant", "type": 6, "access": "ro", "pdo": false}]}, "0x2010": {"name": "Demo write only", "struct": 1, "need": false, "values": [{"name": "Demo write only", "type": 7, "access": "wo", "pdo": false}]}, "0x2011": {"name": "Demo node-id formula", "struct": 1, "need": false, "values": [{"name": "Demo node-id formula", "type": 7, "access": "ro", "pdo": false}]}, "0x2012": {"name": "Demo persistent value", "struct": 1, "need": false, "values": [{"name": "Demo persistent value", "type": 7, "access": "rw", "pdo": false}]}, "0x2100": {"name": "Demo array", "struct": 3, "need": false, "values": [{"name": "Number of Entries", "type": 5, "access": "ro", "pdo": false}, {"name": "Demo array 1", "type": 3, "access": "rw", "pdo": true}, {"name": "Demo array 2", "type": 3, "access": "rw", "pdo": true}, {"name": "Demo array 3", "type": 3, "access": "rw", "pdo": true}, {"name": "Demo array 4", "type": 3, "access": "rw", "pdo": true}, {"name": "Demo array 5", "type": 3, "access": "rw", "pdo": true}, {"name": "Demo array 6", "type": 3, "access": "rw", "pdo": true}, {"name": "Demo array 7", "type": 3, "access": "rw", "pdo": true}, {"name": "Demo array 8", "type": 3, "access": "rw", "pdo": true}]}, "0x2101": {"name": "Demo record", "struct": 3, "need": false, "values": [{"name": "Number of Entries", "type": 5, "access": "ro", "pdo": false}, {"name": "Status", "type": 5, "access": "ro", "pdo": true}, {"name": "Position", "type": 163, "access": "rw", "pdo": true}, {"name": "Gain", "type": 8, "access": "rw", "pdo": false}, {"name": "Compatibility Entry", "type": 5, "access": "rw", "pdo": false}, {"name": "Enable", "type": 1, "access": "rw", "pdo": false}, {"name": "Label", "type": 9, "access": "rw", "pdo": false}]}, "0x2102": {"name": "Demo parameters", "struct": 3, "need": false, "values": [{"name": "Number of Entries", "type": 5, "access": "ro", "pdo": false}, {"name": "Ratio", "type": 164, "access": "rw", "pdo": false}, {"name": "Timeout", "type": 6, "access": "rw", "pdo": false}, {"name": "Mode", "type": 165, "access": "rw", "pdo": false}]}, "0x00A0": {"name": "INTEGER8[-10-10]", "struct": 3, "need": false, "values": [{"name": "Number of Entries", "type": 5, "access": "ro", "pdo": false}, {"name": "Type", "type": 5, "access": "ro", "pdo": false}, {"name": "Minimum Value", "type": 2, "access": "ro", "pdo": false}, {"name": "Maximum Value", "type": 2, "access": "ro", "pdo": false}], "size": 8, "default": 0}, "0x00A1": {"name": "UNSIGNED16[0-2000]", "struct": 3, "need": false, "values": [{"name": "Number of Entries", "type": 5, "access": "ro", "pdo": false}, {"name": "Type", "type": 5, "access": "ro", "pdo": false}, {"name": "Minimum Value", "type": 6, "access": "ro", "pdo": false}, {"name": "Maximum Value", "type": 6, "access": "ro", "pdo": false}], "size": 16, "default": 0}, "0x00A2": {"name": "REAL32[-100-100]", "struct": 3, "need": false, "values": [{"name": "Number of Entries", "type": 5, "access": "ro", "pdo": false}, {"name": "Type", "type": 5, "access": "ro", "pdo": false}, {"name": "Minimum Value", "type": 8, "access": "ro", "pdo": false}, {"name": "Maximum Value", "type": 8, "access": "ro", "pdo": false}], "size": 32, "default": 0.0}, "0x00A3": {"name": "INTEGER32[-1000000-1000000]", "struct": 3, "need": false, "values": [{"name": "Number of Entries", "type": 5, "access": "ro", "pdo": false}, {"name": "Type", "type": 5, "access": "ro", "pdo": false}, {"name": "Minimum Value", "type": 4, "access": "ro", "pdo": false}, {"name": "Maximum Value", "type": 4, "access": "ro", "pdo": false}], "size": 32, "default": 0}, "0x00A4": {"name": "REAL32[0-1]", "struct": 3, "need": false, "values": [{"name": "Number of Entries", "type": 5, "access": "ro", "pdo": false}, {"name": "Type", "type": 5, "access": "ro", "pdo": false}, {"name": "Minimum Value", "type": 8, "access": "ro", "pdo": false}, {"name": "Maximum Value", "type": 8, "access": "ro", "pdo": false}], "size": 32, "default": 0.0}, "0x00A5": {"name": "UNSIGNED8[0-3]", "struct": 3, "need": false, "values": [{"name": "Number of Entries", "type": 5, "access": "ro", "pdo": false}, {"name": "Type", "type": 5, "access": "ro", "pdo": false}, {"name": "Minimum Value", "type": 5, "access": "ro", "pdo": false}, {"name": "Maximum Value", "type": 5, "access": "ro", "pdo": false}], "size": 8, "default": 0}}

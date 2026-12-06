@@ -50,12 +50,32 @@ UNS8 Write_output_8_bit_Output_2 = 0x0;		/* Mapped at index 0x6200, subindex 0x0
 /**************************************************************************/
 
 #define cf_valueRange_EMC 0x9F /* Type for index 0x1003 subindex 0x00 (only set of value 0 is possible) */
+#define cf_valueRange_1 0xA0 /* Type INTEGER8, -10 < value < 10 */
+#define cf_valueRange_2 0xA1 /* Type UNS16, 0 < value < 2000 */
+#define cf_valueRange_3 0xA2 /* Type INTEGER32, -1000000 < value < 1000000 */
+#define cf_valueRange_4 0xA3 /* Type UNS8, 0 < value < 3 */
 UNS32 ExampleDevice_valueRangeTest (UNS8 typeValue, void * value)
 {
   switch (typeValue) {
     case cf_valueRange_EMC:
       if (*(UNS8*)value != (UNS8)0) return OD_VALUE_RANGE_EXCEEDED;
       break;
+    case cf_valueRange_1:
+      if (*(INTEGER8*)value < (INTEGER8)-10) return OD_VALUE_TOO_LOW;
+      if (*(INTEGER8*)value > (INTEGER8)10) return OD_VALUE_TOO_HIGH;
+    break;
+    case cf_valueRange_2:
+      /* Negative or null low limit ignored because of unsigned type */;
+      if (*(UNS16*)value > (UNS16)2000) return OD_VALUE_TOO_HIGH;
+    break;
+    case cf_valueRange_3:
+      if (*(INTEGER32*)value < (INTEGER32)-1000000) return OD_VALUE_TOO_LOW;
+      if (*(INTEGER32*)value > (INTEGER32)1000000) return OD_VALUE_TOO_HIGH;
+    break;
+    case cf_valueRange_4:
+      /* Negative or null low limit ignored because of unsigned type */;
+      if (*(UNS8*)value > (UNS8)3) return OD_VALUE_TOO_HIGH;
+    break;
   }
   return 0;
 }
@@ -716,7 +736,7 @@ $$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
 /* index 0x2001 :   Mapped variable Demo integer8 */
                     subindex ExampleDevice_Index2001[] = 
                      {
-                       { CF_RW, cf_int8, sizeof (INTEGER8), (void*)&Demo_integer8 }
+                       { CF_RW, cf_valueRange_1, sizeof (INTEGER8), (void*)&Demo_integer8 }
                      };
 
 /* index 0x2002 :   Mapped variable Demo integer16 */
@@ -750,7 +770,7 @@ $$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
                      };
                     subindex ExampleDevice_Index2006[] = 
                      {
-                       { CF_RW, cf_uint16, sizeof (UNS16), (void*)&Demo_unsigned16 }
+                       { CF_RW, cf_valueRange_2, sizeof (UNS16), (void*)&Demo_unsigned16 }
                      };
 
 /* index 0x2007 :   Mapped variable Demo unsigned32 */
@@ -844,7 +864,7 @@ $$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
                      {
                        { CF_RO, cf_uint8, sizeof (UNS8), (void*)&ExampleDevice_highestSubIndex_obj2101 },
                        { CF_RO, cf_uint8, sizeof (UNS8), (void*)&Demo_record_Status },
-                       { CF_RW, cf_int32, sizeof (INTEGER32), (void*)&Demo_record_Position },
+                       { CF_RW, cf_valueRange_3, sizeof (INTEGER32), (void*)&Demo_record_Position },
                        { CF_RW, cf_real32, sizeof (REAL32), (void*)&Demo_record_Gain },
                        { CF_RW, cf_uint8, sizeof (UNS8), (void*)&Demo_record_Compatibility_Entry },
                        { CF_RW, cf_boolean, sizeof (UNS8), (void*)&Demo_record_Enable },
@@ -865,7 +885,7 @@ $$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
                        { CF_RO, cf_uint8, sizeof (UNS8), (void*)&ExampleDevice_highestSubIndex_obj2102 },
                        { CF_RW|TO_BE_SAVED, cf_real32, sizeof (REAL32), (void*)&Demo_parameters_Ratio },
                        { CF_RW|TO_BE_SAVED, cf_uint16, sizeof (UNS16), (void*)&Demo_parameters_Timeout },
-                       { CF_RW|TO_BE_SAVED, cf_uint8, sizeof (UNS8), (void*)&Demo_parameters_Mode }
+                       { CF_RW|TO_BE_SAVED, cf_valueRange_4, sizeof (UNS8), (void*)&Demo_parameters_Mode }
                      };
 
 /* index 0x6000 :   Mapped variable Read input 8-bit */

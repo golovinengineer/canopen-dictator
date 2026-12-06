@@ -13,9 +13,12 @@
 //! - values are typed as `VerifyValue` does: bool for BOOLEAN, float for
 //!   REAL, `"$NODEID+x"` formulas as quoted strings;
 //! - missing values take the table default (`"$NODEID+0x600"`, the PDO
-//!   COB-ID formula) or the default of the type.
+//!   COB-ID formula) or the default of the type;
+//! - limits become user value-range types (0xA0 on, as objdictedit's Add
+//!   User Type makes them) of the subindexes of user-mapped objects.
 //!
-//! The project keeps more than an `.od` can hold: limits, `rwr`/`rww`, the
+//! The project keeps more than an `.od` can hold: limits of objects in the
+//! DS-301 table (their types come from the table), `rwr`/`rww`, the
 //! TPDO/RPDO distinction, storage group, count label, device information
 //! other than name and description, and disabled objects (left out) are not
 //! written.
@@ -24,6 +27,7 @@ use anyhow::{Result, anyhow, bail};
 
 use super::pickle::{Py, write_pickle};
 use crate::ds301::{self, Default as TableDefault};
+use crate::node::{Value as CfValue, value_range};
 use canopen_dictator_core::model::*;
 
 /// The `.od` file for `od`.
@@ -91,12 +95,27 @@ fn value(text: &str, t: DataType, ctx: &str) -> Result<Option<Py>> {
     }))
 }
 
+/// A value-range limit as objdictedit stores it: an int (its dialog only
+/// takes ints), a float only for a real that isn't a whole number.
+fn range_limit(v: CfValue) -> Py {
+    match v {
+        CfValue::Int(i) => Py::Int(i),
+        CfValue::Real(f) if f.fract() == 0.0 && f.abs() < 1e15 => Py::Int(f as i128),
+        CfValue::Real(f) => Py::Float(format!("{f:?}")),
+        CfValue::Str(_) => unreachable!("range limits are numeric"),
+    }
+}
+
 fn table_type(ty: u16, ctx: &str) -> Result<DataType> {
     DataType::from_cia_index(ty)
         .ok_or_else(|| anyhow!("{ctx}: CanFestival data type 0x{ty:04X} is not supported"))
 }
 
 pub(crate) fn sub_def(name: &str, t: DataType, access: Access, pdo: bool) -> Py {
+    sub_def_type(name, t.cia_index(), access, pdo)
+}
+
+pub(crate) fn sub_def_type(name: &str, t: u16, access: Access, pdo: bool) -> Py {
     let access = match access {
         Access::Ro => "ro",
         Access::Wo => "wo",
@@ -106,7 +125,7 @@ pub(crate) fn sub_def(name: &str, t: DataType, access: Access, pdo: bool) -> Py 
     };
     Py::Dict(vec![
         (s("name"), s(name)),
-        (s("type"), Py::Int(t.cia_index() as i128)),
+        (s("type"), Py::Int(t as i128)),
         (s("access"), s(access)),
         (s("pdo"), Py::Bool(pdo)),
     ])
@@ -118,6 +137,8 @@ pub fn to_node(od: &ObjectDictionary) -> Result<Py> {
     let cf = &od.canfestival;
     let mut dictionary = Vec::new();
     let mut user_mapping = Vec::new();
+    // `AddUserTypeToCurrent`: value-range types from 0xA0, in order of first use.
+    let mut ranges: Vec<(DataType, Py, Py)> = Vec::new();
     let mut params = Vec::new();
 
     for (index, obj) in od.enabled() {
@@ -161,6 +182,25 @@ pub fn to_node(od: &ObjectDictionary) -> Result<Py> {
             }
         };
 
+        // A user mapping's type: a value-range type for a sub with limits.
+        let mut range_type = |so: &SubObject| -> Result<u16> {
+            let sctx = format!("{ctx} sub 0x{:02X}", so.sub);
+            let Some((lo, hi)) = value_range(so, so.data_type, cf.node_id, &sctx)? else {
+                return Ok(so.data_type.cia_index());
+            };
+            let range = (so.data_type, range_limit(lo), range_limit(hi));
+            let k = match ranges.iter().position(|r| *r == range) {
+                Some(k) => k,
+                None => {
+                    ranges.push(range);
+                    ranges.len() - 1
+                }
+            };
+            if k >= 0x60 {
+                bail!("CanFestival has room for 96 value-range types (0xA0-0xFF), not more");
+            }
+            Ok(0xA0 + k as u16)
+        };
         let mut index_params = Vec::new();
         if obj.callback {
             index_params.push((s("callback"), Py::Bool(true)));
@@ -184,9 +224,12 @@ pub fn to_node(od: &ObjectDictionary) -> Result<Py> {
                 )];
                 for sub in 1..=max_sub {
                     values.push(match obj.sub(sub) {
-                        Some(so) => {
-                            sub_def(&so.name, so.data_type, so.access, so.pdo != PdoMapping::No)
-                        }
+                        Some(so) => sub_def_type(
+                            &so.name,
+                            range_type(so)?,
+                            so.access,
+                            so.pdo != PdoMapping::No,
+                        ),
                         None => sub_def("Compatibility Entry", DataType::U8, Access::Rw, false),
                     });
                 }
@@ -210,7 +253,12 @@ pub fn to_node(od: &ObjectDictionary) -> Result<Py> {
                 .ok_or_else(|| anyhow!("{ctx}: VAR without sub 0"))?;
             dictionary.push((Py::Int(index as i128), value_of(0)?));
             if table.is_none() {
-                let def = sub_def(&obj.name, so.data_type, so.access, so.pdo != PdoMapping::No);
+                let def = sub_def_type(
+                    &obj.name,
+                    range_type(so)?,
+                    so.access,
+                    so.pdo != PdoMapping::No,
+                );
                 user_mapping.push((
                     Py::Int(index as i128),
                     mapping_entry(&obj.name, 1, vec![def]),
@@ -223,6 +271,35 @@ pub fn to_node(od: &ObjectDictionary) -> Result<Py> {
         if !index_params.is_empty() {
             params.push((Py::Int(index as i128), Py::Dict(index_params)));
         }
+    }
+
+    for (k, (t, lo, hi)) in ranges.into_iter().enumerate() {
+        let index = Py::Int(0xA0 + k as i128);
+        // The name truncates like Python's `%d`.
+        let whole = |v: &Py| match v {
+            Py::Float(f) => f.parse::<f64>().unwrap_or_default() as i128,
+            v => v.as_int().unwrap_or_default(),
+        };
+        let name = format!("{}[{}-{}]", t.cia_name(), whole(&lo), whole(&hi));
+        let size = match t.int_range() {
+            Some((min, max)) => (max - min + 1).ilog2().into(),
+            None if t == DataType::Real32 => 32,
+            None => 64,
+        };
+        let values = vec![
+            sub_def("Number of Entries", DataType::U8, Access::Ro, false),
+            sub_def("Type", DataType::U8, Access::Ro, false),
+            sub_def("Minimum Value", t, Access::Ro, false),
+            sub_def("Maximum Value", t, Access::Ro, false),
+        ];
+        let Py::Dict(mut entry) = mapping_entry(&name, 3, values) else {
+            unreachable!()
+        };
+        entry.push((s("size"), Py::Int(size)));
+        entry.push((s("default"), type_default(t)));
+        user_mapping.push((index.clone(), Py::Dict(entry)));
+        let ty = Py::Int(t.cia_index().into());
+        dictionary.insert(k, (index, Py::List(vec![ty, lo, hi])));
     }
 
     let mut attrs = vec![

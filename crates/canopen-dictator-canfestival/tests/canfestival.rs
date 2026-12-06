@@ -15,6 +15,35 @@ fn c_and_header_match_canfestival_output() {
     common::assert_same_tokens(&c, &common::read_asset("ObjDict.c"), "ObjDict.c");
 }
 
+/// A limit at the type's own bound gets no comparison, a missing one is
+/// that bound, a large real is a valid C double, and strings and DS-301
+/// table objects (whose `.od` type is fixed) have no value-range types.
+#[test]
+fn limits_become_value_range_checks() {
+    let mut od = common::canfestival_project();
+    od.objects.get_mut(&0x2001).unwrap().subs[0].min = "-128".into();
+    od.objects.get_mut(&0x2005).unwrap().subs[0].max = "100".into();
+    let string = &mut od.objects.get_mut(&0x200B).unwrap().subs[0];
+    (string.min, string.max) = ("a".into(), "z".into());
+    od.objects.get_mut(&0x200A).unwrap().subs[0].max = "1e20".into();
+    od.objects.get_mut(&0x1017).unwrap().subs[0].max = "1000".into();
+    let (c, _) = gen_c::generate(&od, "ObjDict.h").unwrap();
+    let case = |k: u8| {
+        let after = c
+            .split(&format!("case ExampleDevice_valueRange_{k}:"))
+            .nth(1);
+        after.unwrap().split("break;").next().unwrap().to_string()
+    };
+    assert!(case(1).contains("> (INTEGER8)10)"), "{}", case(1));
+    assert!(!case(1).contains("OD_VALUE_TOO_LOW"), "{}", case(1));
+    assert!(case(2).contains("ignored because of unsigned type"));
+    assert!(case(2).contains("> (UNS8)100) return OD_VALUE_TOO_HIGH;"));
+    assert!(c.contains("> (REAL64)1e20) return OD_VALUE_TOO_HIGH;"));
+    // The example's six types, 0x2005 and 0x200A added.
+    assert!(c.contains("#define ExampleDevice_valueRange_8 0xA7"));
+    assert!(!c.contains("ExampleDevice_valueRange_9"));
+}
+
 #[test]
 fn no_access_object_is_left_out_of_c() {
     let mut od = common::canfestival_project();
@@ -50,6 +79,8 @@ fn odd_integer_types_generate_co_stack_and_upstream_c() {
     let record = od.objects.get_mut(&0x2101).unwrap();
     record.subs[1].data_type = DataType::U24;
     record.subs[2].data_type = DataType::I40;
+    // Without its limits, else its entry would name a value-range type.
+    (record.subs[2].min, record.subs[2].max) = (String::new(), String::new());
     let (c, h) = gen_c::generate(&od, "ObjDict.h").unwrap();
     let both = format!("{c}\n{h}");
     assert!(

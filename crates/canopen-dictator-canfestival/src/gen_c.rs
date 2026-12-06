@@ -13,9 +13,16 @@
 //! - a CONST sub-entry of a mapped record gets one `const CONSTSTORE`, not two;
 //! - upstream: every negative default keeps its sign (`-0x5`, not `0x-5`);
 //! - upstream: a string or domain array is initialized with `"..."`, not
-//!   `(UNS8*)"..."`, which doesn't compile.
+//!   `(UNS8*)"..."`, which doesn't compile;
+//! - value-range types come from the minimum/maximum of the sub-entries of
+//!   user-mapped objects (a `.od` user type imports as those), numbered in
+//!   order of first use;
+//! - co_stack: an entry of a value-range type names it `{node}_valueRange_N`,
+//!   as the `#define` does, not `valueRange_N`, which isn't defined;
+//! - the REAL default of such an entry stays a real (gen_cfile: `0x1` for 1.5);
+//! - a limit at the type's own bound gets no comparison (it can't fail, and
+//!   would trip `-Wtype-limits`); an unsigned type's 0 keeps gen_cfile's comment.
 //!
-// TODO: user value-range types (indexes 0x0001..0x0260) -> valueRangeTest cases.
 // TODO: per-entry `buffer_size` for strings; pointer variables (pointers_dict).
 // TODO: DOMAIN "not initialized" checks.
 
@@ -25,7 +32,7 @@ use std::fmt::Write as _;
 use anyhow::{Result, bail};
 
 use super::ds301::{self, OD_IDENTICAL_SUBINDEXES, OD_MULTIPLE_SUBINDEXES};
-use super::node::{CfEntry, CfNode, CfSub, Value};
+use super::node::{self, CfEntry, CfNode, CfSub, Value};
 use canopen_dictator_core::model::{DataType, NodeType, ObjectDictionary};
 
 const CATEGORIES: [(&str, u16, u16); 6] = [
@@ -185,6 +192,17 @@ fn type_info(t: DataType, items: &[&Value], default_string_size: usize) -> Resul
     })
 }
 
+/// A value-range limit as gen_cfile's `str()` prints it.
+fn range_value(v: &Value) -> String {
+    match v {
+        Value::Int(i) => i.to_string(),
+        // Whole numbers as ints, the rest as valid C doubles (`1e20`, `0.1`).
+        Value::Real(f) if f.fract() == 0.0 && f.abs() < 1e15 => (*f as i128).to_string(),
+        Value::Real(f) => format!("{f:?}"),
+        Value::Str(_) => unreachable!("range limits are numeric"),
+    }
+}
+
 /// `ComputeValue`: C literal and trailing comment.
 fn compute_value(od_type: &str, v: &Value) -> (String, String) {
     match v {
@@ -234,6 +252,8 @@ struct Gen<'a> {
     upstream: bool,
     mapped: String,
     header_decls: String,
+    /// Value-range types in order of first use; `valueRange_N` is N-1 here.
+    ranges: Vec<(DataType, Value, Value)>,
 }
 
 impl Gen<'_> {
@@ -484,11 +504,32 @@ impl Gen<'_> {
                 _ => ("", "|TO_BE_SAVE", ".pObject="),
             };
             let save = if sub.save { save } else { "" };
-            let ty = &cf.to_lowercase();
+            let od_type = match &sub.range {
+                Some((lo, hi)) => {
+                    let range = (sub.data_type, lo.clone(), hi.clone());
+                    let k = match self.ranges.iter().position(|r| *r == range) {
+                        Some(k) => k,
+                        None => {
+                            self.ranges.push(range);
+                            self.ranges.len() - 1
+                        }
+                    };
+                    if k >= 0x60 {
+                        bail!(
+                            "CanFestival has room for 96 value-range types (0xA0-0xFF), not more"
+                        );
+                    }
+                    format!(
+                        "{}valueRange_{}",
+                        if self.upstream { "cf_" } else { np.as_str() },
+                        k + 1
+                    )
+                }
+                None => format!("{}{}", cf.to_lowercase(), ti.od),
+            };
             let _ = writeln!(
                 s,
-                "                       {{ {cf}{access}{save}, {ty}{}, {sizeof}, {pointer}&{prefix}{} }}{sep}",
-                ti.od,
+                "                       {{ {cf}{access}{save}, {od_type}, {sizeof}, {pointer}&{prefix}{} }}{sep}",
                 undigit(name)
             );
         }
@@ -620,6 +661,7 @@ pub fn generate_from_node(
         upstream,
         mapped: String::new(),
         header_decls: String::new(),
+        ranges: Vec::new(),
     };
     let list: Vec<(u16, &CfEntry)> = node
         .entries
@@ -711,16 +753,55 @@ pub fn generate_from_node(
     let _ = write!(c,
 "
 #define {cf}valueRange_EMC 0x9F /* Type for index 0x1003 subindex 0x00 (only set of value 0 is possible) */
-UNS32 {n}_valueRangeTest (UNS8 typeValue, void * value)
+");
+    let range_prefix = if upstream {
+        "cf_".into()
+    } else {
+        format!("{n}_")
+    };
+    let mut cases = String::new();
+    for (k, (t, lo, hi)) in g.ranges.iter().enumerate() {
+        let name = format!("{range_prefix}valueRange_{}", k + 1);
+        let ty = type_info(*t, &[], 0)?.c;
+        let (lo_text, hi_text) = (range_value(lo), range_value(hi));
+        let _ = writeln!(
+            c,
+            "#define {name} 0x{:02X} /* Type {ty}, {lo_text} < value < {hi_text} */",
+            0xA0 + k
+        );
+        let _ = writeln!(cases, "    case {name}:");
+        let (type_lo, type_hi) = node::type_bounds(*t);
+        if *lo == Value::Int(0) && type_lo == Value::Int(0) {
+            cases.push_str(
+                "      /* Negative or null low limit ignored because of unsigned type */;\n",
+            );
+        } else if *lo != type_lo {
+            let _ = writeln!(
+                cases,
+                "      if (*({ty}*)value < ({ty}){lo_text}) return OD_VALUE_TOO_LOW;"
+            );
+        }
+        if *hi != type_hi {
+            let _ = writeln!(
+                cases,
+                "      if (*({ty}*)value > ({ty}){hi_text}) return OD_VALUE_TOO_HIGH;"
+            );
+        }
+        cases.push_str("    break;\n");
+    }
+    let _ = write!(
+        c,
+        "UNS32 {n}_valueRangeTest (UNS8 typeValue, void * value)
 {{
   switch (typeValue) {{
     case {cf}valueRange_EMC:
       if (*(UNS8*)value != (UNS8)0) return OD_VALUE_RANGE_EXCEEDED;
       break;
-  }}
+{cases}  }}
   return 0;
 }}
-");
+"
+    );
     let _ = write!(
         c,
         "
