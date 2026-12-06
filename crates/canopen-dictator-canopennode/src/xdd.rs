@@ -232,18 +232,43 @@ pub fn parse(xml: &str) -> Result<ObjectDictionary> {
             .unwrap_or(&empty);
 
         let make_sub = |sub: u8, n: Node, p: &Param| -> SubObject {
+            let attribute_type = n
+                .attribute("dataType")
+                .and_then(|s| u16::from_str_radix(s, 16).ok())
+                .and_then(DataType::from_cia_index);
+            // An odd-size or TIME type written as a BITSTRING of little-endian bytes.
+            let odd = attribute_type
+                .and_then(|t| Some((t, odd_type_size(t)?)))
+                .filter(|_| matches!(p.data_type, Some(DataType::OctetString | DataType::Domain)));
+            let mut default = if p.default.is_empty() {
+                n.attribute("defaultValue").unwrap_or("").to_string()
+            } else {
+                p.default.clone()
+            };
+            if let Some((t, size)) = odd {
+                let bytes: Option<Vec<i128>> = default
+                    .split_whitespace()
+                    .map(|b| u8::from_str_radix(b, 16).ok().map(i128::from))
+                    .collect();
+                if let Some(bytes) = bytes.filter(|b| b.len() == size) {
+                    let bits = size * 8;
+                    let mut v = bytes.iter().rev().fold(0, |v, b| v << 8 | b);
+                    if t.int_range().is_some_and(|(min, _)| min < 0) && v >> (bits - 1) != 0 {
+                        v -= 1 << bits;
+                    }
+                    default = v.to_string();
+                }
+            }
+            let data_type = odd
+                .map(|(t, _)| t)
+                .or(p.data_type)
+                .or(attribute_type)
+                .unwrap_or(DataType::U8);
             SubObject {
                 sub,
                 name: n.attribute("name").unwrap_or("").to_string(),
                 // Objects without a parameter carry type/access as attributes.
-                data_type: p
-                    .data_type
-                    .or_else(|| {
-                        n.attribute("dataType")
-                            .and_then(|s| u16::from_str_radix(s, 16).ok())
-                            .and_then(DataType::from_cia_index)
-                    })
-                    .unwrap_or(DataType::U8),
+                data_type,
                 access: p
                     .access
                     .or_else(|| {
@@ -252,11 +277,7 @@ pub fn parse(xml: &str) -> Result<ObjectDictionary> {
                     })
                     .unwrap_or(Access::Ro),
                 pdo: xdd_pdo(n.attribute("PDOmapping").unwrap_or("no")),
-                default: if p.default.is_empty() {
-                    n.attribute("defaultValue").unwrap_or("").to_string()
-                } else {
-                    p.default.clone()
-                },
+                default,
                 min: p.min.clone(),
                 max: p.max.clone(),
                 description: String::new(),
@@ -307,8 +328,8 @@ pub fn parse(xml: &str) -> Result<ObjectDictionary> {
 
 // --- export -------------------------------------------------------------------
 
-fn type_tag(t: DataType) -> Option<&'static str> {
-    Some(match t {
+fn type_tag(t: DataType) -> &'static str {
+    match t {
         DataType::Boolean => "BOOL",
         DataType::I8 => "SINT",
         DataType::I16 => "INT",
@@ -322,8 +343,9 @@ fn type_tag(t: DataType) -> Option<&'static str> {
         DataType::Real64 => "LREAL",
         DataType::VisibleString => "STRING",
         DataType::UnicodeString => "WSTRING",
-        DataType::OctetString | DataType::Domain => "BITSTRING",
-        DataType::I24
+        DataType::OctetString
+        | DataType::Domain
+        | DataType::I24
         | DataType::I40
         | DataType::I48
         | DataType::I56
@@ -332,8 +354,8 @@ fn type_tag(t: DataType) -> Option<&'static str> {
         | DataType::U48
         | DataType::U56
         | DataType::TimeOfDay
-        | DataType::TimeDifference => return None,
-    })
+        | DataType::TimeDifference => "BITSTRING",
+    }
 }
 
 fn pdo_name(p: PdoMapping) -> &'static str {
@@ -392,15 +414,40 @@ fn param_start(o: &mut String, uid: &str, access: Access, name: &str, descriptio
     }
 }
 
+fn odd_type_size(t: DataType) -> Option<usize> {
+    Some(match t {
+        DataType::I24 | DataType::U24 => 3,
+        DataType::I40 | DataType::U40 => 5,
+        DataType::I48 | DataType::U48 | DataType::TimeOfDay | DataType::TimeDifference => 6,
+        DataType::I56 | DataType::U56 => 7,
+        _ => return None,
+    })
+}
+
 /// A value's data type, default and limits.
-fn write_value(o: &mut String, s: &SubObject) {
-    let _ = writeln!(o, "            <{} />", type_tag(s.data_type).unwrap());
+fn write_value(o: &mut String, s: &SubObject) -> Result<()> {
+    let _ = writeln!(o, "            <{} />", type_tag(s.data_type));
     // A BITSTRING with a default reads back as an OCTET_STRING.
     if !s.default.is_empty() && s.data_type != DataType::Domain {
+        let value = match odd_type_size(s.data_type) {
+            Some(size) => {
+                let v = parse_int(&s.default).ok_or_else(|| {
+                    anyhow!(
+                        "default {:?} can't be written as BITSTRING bytes",
+                        s.default
+                    )
+                })?;
+                (0..size)
+                    .map(|i| format!("{:02X}", (v >> (i * 8)) as u8))
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            }
+            None => s.default.clone(),
+        };
         let _ = writeln!(
             o,
             "            <q1:defaultValue value=\"{}\" />",
-            esc(&s.default, true)
+            esc(&value, true)
         );
     }
     if !s.min.is_empty() || !s.max.is_empty() {
@@ -412,6 +459,7 @@ fn write_value(o: &mut String, s: &SubObject) {
         }
         o.push_str("              </q1:range>\n            </q1:allowedValues>\n");
     }
+    Ok(())
 }
 
 fn property(o: &mut String, name: &str, value: &str) {
@@ -490,19 +538,6 @@ pub fn warnings(od: &ObjectDictionary) -> Vec<String> {
     warnings
 }
 
-fn check_types(od: &ObjectDictionary) -> Result<()> {
-    for (index, obj) in &od.objects {
-        if let Some(s) = obj.subs.iter().find(|s| type_tag(s.data_type).is_none()) {
-            bail!(
-                "not exported: {}: an XDD can't carry {} yet",
-                at(*index, obj, s),
-                s.data_type.cia_name()
-            );
-        }
-    }
-    Ok(())
-}
-
 /// Fails on a character XML 1.0 can't carry in any text the export writes.
 fn check_chars(od: &ObjectDictionary, file_name: &str) -> Result<()> {
     let check = |at: &str, field: &str, v: &str| {
@@ -561,7 +596,6 @@ fn check_chars(od: &ObjectDictionary, file_name: &str) -> Result<()> {
 /// for the modification time too, so an unchanged project exports
 /// identically.
 pub fn generate(od: &ObjectDictionary, file_name: &str) -> Result<String> {
-    check_types(od)?;
     check_chars(od, file_name)?;
     let d = &od.device;
     // No time zone: the project's time doesn't say which one it is in.
@@ -652,7 +686,7 @@ pub fn generate(od: &ObjectDictionary, file_name: &str) -> Result<String> {
           </q1:array>",
             esc(&obj.name, true),
             obj.max_sub(),
-            type_tag(element.map_or(DataType::U8, |s| s.data_type)).unwrap()
+            type_tag(element.map_or(DataType::U8, |s| s.data_type))
         );
     }
     for (index, obj) in od
@@ -673,7 +707,7 @@ pub fn generate(od: &ObjectDictionary, file_name: &str) -> Result<String> {
             </q1:varDeclaration>",
                 esc(&s.name, true),
                 s.sub,
-                type_tag(s.data_type).unwrap()
+                type_tag(s.data_type)
             );
         }
         let _ = writeln!(o, "          </q1:struct>");
@@ -684,7 +718,8 @@ pub fn generate(od: &ObjectDictionary, file_name: &str) -> Result<String> {
         if obj.kind == ObjectKind::Var {
             let Some(s) = obj.subs.first() else { continue };
             param_start(&mut o, &uid, s.access, &obj.name, &obj.description);
-            write_value(&mut o, s);
+            write_value(&mut o, s)
+                .with_context(|| format!("not exported: {}", at(*index, obj, s)))?;
             object_properties(&mut o, obj);
             string_length(&mut o, s);
             let _ = writeln!(o, "          </q1:parameter>");
@@ -706,7 +741,8 @@ pub fn generate(od: &ObjectDictionary, file_name: &str) -> Result<String> {
         for s in &obj.subs {
             let uid = format!("UID_SUB_{index:04X}{:02X}", s.sub);
             param_start(&mut o, &uid, s.access, &s.name, &s.description);
-            write_value(&mut o, s);
+            write_value(&mut o, s)
+                .with_context(|| format!("not exported: {}", at(*index, obj, s)))?;
             string_length(&mut o, s);
             let _ = writeln!(o, "          </q1:parameter>");
         }
@@ -735,10 +771,16 @@ pub fn generate(od: &ObjectDictionary, file_name: &str) -> Result<String> {
         let name = esc(&obj.name, true);
         if obj.kind == ObjectKind::Var {
             let pdo = obj.subs.first().map_or(PdoMapping::No, |s| s.pdo);
+            let data_type = obj
+                .subs
+                .first()
+                .filter(|s| odd_type_size(s.data_type).is_some())
+                .map(|s| format!(" dataType=\"{:04X}\"", s.data_type.cia_index()))
+                .unwrap_or_default();
             let _ = writeln!(
                 o,
                 "          <CANopenObject index=\"{index:04X}\" name=\"{name}\" objectType=\"7\" \
-                 PDOmapping=\"{}\" uniqueIDRef=\"UID_OBJ_{index:04X}\" />",
+                 PDOmapping=\"{}\"{data_type} uniqueIDRef=\"UID_OBJ_{index:04X}\" />",
                 pdo_name(pdo)
             );
             continue;
@@ -751,10 +793,13 @@ pub fn generate(od: &ObjectDictionary, file_name: &str) -> Result<String> {
             obj.subs.len()
         );
         for s in &obj.subs {
+            let data_type = odd_type_size(s.data_type)
+                .map(|_| format!(" dataType=\"{:04X}\"", s.data_type.cia_index()))
+                .unwrap_or_default();
             let _ = writeln!(
                 o,
                 "            <CANopenSubObject subIndex=\"{:02X}\" name=\"{}\" objectType=\"7\" \
-                 PDOmapping=\"{}\" uniqueIDRef=\"UID_SUB_{index:04X}{:02X}\" />",
+                 PDOmapping=\"{}\"{data_type} uniqueIDRef=\"UID_SUB_{index:04X}{:02X}\" />",
                 s.sub,
                 esc(&s.name, true),
                 pdo_name(s.pdo),

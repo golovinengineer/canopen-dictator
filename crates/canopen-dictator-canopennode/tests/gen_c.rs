@@ -114,13 +114,37 @@ fn refused(index: u16, change: impl FnOnce(&mut Object)) -> String {
 }
 
 #[test]
-fn unsupported_integer_type_is_refused() {
-    let err = refused(0x2000, |o| o.subs[0].data_type = DataType::U24);
-    assert!(err.contains("0x2000 Demo boolean sub 0x00"), "{err}");
+fn odd_integer_types_are_exported_as_octets() {
+    let mut od = example();
+    let s = &mut od.objects.get_mut(&0x2000).unwrap().subs[0];
+    s.data_type = DataType::U24;
+    s.default = "0x123456".into();
+    let (c, h) = gen_c::generate(&od, "OD", "OD.h").unwrap();
+    assert!(c.contains(".x2000_demoBoolean = {0x56, 0x34, 0x12}"), "{c}");
+    assert!(h.contains("uint8_t x2000_demoBoolean[3];"), "{h}");
+    let entry = c.split(".o_2000_demoBoolean = {").nth(1).unwrap();
     assert!(
-        err.contains("CANopenNode export doesn't support UNSIGNED24 yet"),
-        "{err}"
+        !entry.split("    }").next().unwrap().contains("ODA_MB"),
+        "{entry}"
     );
+
+    let s = &mut od.objects.get_mut(&0x2001).unwrap().subs[0];
+    s.data_type = DataType::I24;
+    s.default = "-1".into();
+    let (c, _) = gen_c::generate(&od, "OD", "OD.h").unwrap();
+    assert!(
+        c.contains(".x2001_demoInteger8 = {0xFF, 0xFF, 0xFF}"),
+        "{c}"
+    );
+}
+
+#[test]
+fn array_of_odd_integer_type_is_refused() {
+    let err = refused(0x1029, |o| {
+        o.disabled = false;
+        o.subs[1].data_type = DataType::U24;
+    });
+    assert!(err.contains("make it a RECORD or disable it"), "{err}");
 }
 
 #[test]

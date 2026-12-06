@@ -181,13 +181,10 @@ fn var(s: &SubObject) -> Result<Var> {
         OctetString => ("uint8_t", 1),
         UnicodeString => ("uint16_t", 2),
         Domain => ("", 0),
-        t @ (I24 | I40 | I48 | I56 | U24 | U40 | U48 | U56 | TimeOfDay | TimeDifference) => {
-            bail!(
-                "CANopenNode export doesn't support {} yet. Disable the object (untick \
-                 Enabled, or `disabled = true` in the project file) to leave it out of the C export.",
-                t.cia_name()
-            )
-        }
+        I24 | U24 => ("uint8_t", 3),
+        I40 | U40 => ("uint8_t", 5),
+        I48 | U48 | TimeOfDay | TimeDifference => ("uint8_t", 6),
+        I56 | U56 => ("uint8_t", 7),
     };
     let elements =
         |items: Vec<String>| (!items.is_empty()).then(|| format!("{{{}}}", items.join(", ")));
@@ -230,6 +227,16 @@ fn var(s: &SubObject) -> Result<Var> {
                 elements(bytes.iter().map(|b| format!("0x{b:02X}")).collect()),
                 n,
             )
+        }
+        I24 | I40 | I48 | I56 | U24 | U40 | U48 | U56 | TimeOfDay | TimeDifference => {
+            if text.is_empty() {
+                (Some(size), None, size)
+            } else {
+                let v =
+                    int_value(text).ok_or_else(|| anyhow!("default {text:?} is not a number"))?;
+                let bytes = (0..size).map(|i| format!("0x{:02X}", (v >> (i * 8)) as u8));
+                (Some(size), elements(bytes.collect()), size)
+            }
         }
         _ if text.is_empty() => (None, None, size),
         Real32 | Real64 => (None, Some(text.to_string()), size),
@@ -309,11 +316,16 @@ pub fn generate(od: &ObjectDictionary, p: &str, header_name: &str) -> Result<(St
                 );
             }
         }
+        let vars = obj
+            .subs
+            .iter()
+            .map(|s| var(s).with_context(|| format!("{} sub 0x{:02X}", at(), s.sub)))
+            .collect::<Result<Vec<_>>>()?;
+        // A scalar element: no C array (strings, odd-size integers) and not a DOMAIN.
         if obj.kind == ObjectKind::Array
-            && !obj
-                .subs
+            && !vars
                 .get(1)
-                .is_some_and(|s| !s.data_type.is_string() && s.data_type != DataType::Domain)
+                .is_some_and(|v| v.len.is_none() && !v.c_type.is_empty())
         {
             bail!(
                 "{}: the CANopenNode export takes ARRAYs of numbers with at least one \
@@ -322,11 +334,6 @@ pub fn generate(od: &ObjectDictionary, p: &str, header_name: &str) -> Result<(St
                 at()
             );
         }
-        let vars = obj
-            .subs
-            .iter()
-            .map(|s| var(s).with_context(|| format!("{} sub 0x{:02X}", at(), s.sub)))
-            .collect::<Result<Vec<_>>>()?;
         if obj.kind == ObjectKind::Record {
             for (i, (s, v)) in obj.subs.iter().zip(&vars).enumerate() {
                 if !is_c_identifier(&v.name) || vars[..i].iter().any(|w| w.name == v.name) {
