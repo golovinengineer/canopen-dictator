@@ -115,6 +115,20 @@ fn boot_up_flags_and_obj_flags_round_trip() {
 }
 
 #[test]
+fn srdo_round_trips_and_uses_format_three() {
+    let mut od = common::sample_project();
+    od.objects.get_mut(&0x2000).unwrap().subs[0].srdo = Srdo::Tx;
+    let text = project::to_toml(&od);
+    assert!(text.starts_with("format = 3\n"));
+    assert!(text.contains("srdo = \"tx\""));
+    assert_eq!(project::from_toml(&text).unwrap(), od);
+
+    let plain = project::to_toml(&common::sample_project());
+    assert!(plain.starts_with("format = 1\n"));
+    assert!(!plain.contains("srdo ="));
+}
+
+#[test]
 fn empty_export_setup_is_omitted() {
     let text = project::to_toml(&common::sample_project());
     assert!(!text.contains("\n[export]\n"));
@@ -183,9 +197,9 @@ fn value_problems_name_each_value_that_wont_export() {
 fn format_key_is_checked() {
     let err = |format: &str| project::from_toml(format).unwrap_err().to_string();
     assert_eq!(
-        err("format = 3"),
+        err("format = 4"),
         format!(
-            "project format 3 needs a newer Dictator; {} reads formats up to 2, so update it \
+            "project format 4 needs a newer Dictator; {} reads formats up to 3, so update it \
              (in CI, the GitHub Action's tag or `version` input, or `DICTATOR_VERSION` in the \
              GitLab example)",
             env!("CARGO_PKG_VERSION")

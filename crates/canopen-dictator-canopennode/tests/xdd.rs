@@ -118,6 +118,22 @@ fn xdd_import_reads_sample() {
 }
 
 #[test]
+fn srdo_round_trips_for_var_and_record_sub() {
+    let mut od = sample_xdd();
+    od.objects.get_mut(&0x2000).unwrap().subs[0].srdo = Srdo::Tx;
+    od.objects
+        .get_mut(&0x2101)
+        .unwrap()
+        .subs
+        .iter_mut()
+        .find(|s| s.sub == 1)
+        .unwrap()
+        .srdo = Srdo::Trx;
+    let text = assert_round_trip(&od, "srdo.xdd");
+    assert!(text.contains("name=\"CO_accessSRDO\" value=\"tx\""));
+}
+
+#[test]
 fn checked_in_sample_project_matches_xdd() {
     let mut from_xdd = sample_xdd();
     // The checked-in project adds the CanFestival settings made in

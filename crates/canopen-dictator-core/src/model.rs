@@ -273,6 +273,32 @@ impl PdoMapping {
     }
 }
 
+/// CANopenNode `CO_accessSRDO`: whether an SRDO may map the sub.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Srdo {
+    No,
+    Tx,
+    Rx,
+    Trx,
+}
+
+impl Srdo {
+    pub const ALL: [Srdo; 4] = [Srdo::No, Srdo::Tx, Srdo::Rx, Srdo::Trx];
+
+    pub fn short(self) -> &'static str {
+        match self {
+            Srdo::No => "no",
+            Srdo::Tx => "tx",
+            Srdo::Rx => "rx",
+            Srdo::Trx => "trx",
+        }
+    }
+
+    pub fn from_short(s: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|t| t.short() == s)
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ObjectKind {
     Var,
@@ -323,6 +349,7 @@ pub struct SubObject {
     /// CANopenNode `CO_stringLengthMin`: room reserved for a string, in
     /// characters; 0 = the length of the default.
     pub string_length_min: u32,
+    pub srdo: Srdo,
 }
 
 impl SubObject {
@@ -339,6 +366,7 @@ impl SubObject {
             description: String::new(),
             save: false,
             string_length_min: 0,
+            srdo: Srdo::No,
         }
     }
 }

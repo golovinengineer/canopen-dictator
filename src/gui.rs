@@ -259,6 +259,7 @@ impl Gui {
                 .position(|t| *t == s.pdo)
                 .unwrap_or(0) as i32,
         );
+        app.set_sub_srdo(Srdo::ALL.iter().position(|t| *t == s.srdo).unwrap_or(0) as i32);
         app.set_sub_default(s.default.as_str().into());
         app.set_sub_min(s.min.as_str().into());
         app.set_sub_max(s.max.as_str().into());
@@ -831,6 +832,7 @@ pub fn run(initial: Option<PathBuf>) -> Result<()> {
     app.set_type_names(names(DataType::ALL, DataType::cia_name));
     app.set_access_names(names(Access::ALL, Access::short));
     app.set_pdo_names(names(PdoMapping::ALL, PdoMapping::short));
+    app.set_srdo_names(names(Srdo::ALL, Srdo::short));
 
     gui.load(ObjectDictionary::new_default(), None, false);
     gui.status("New project");

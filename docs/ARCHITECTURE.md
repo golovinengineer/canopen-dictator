@@ -61,6 +61,7 @@ the oldest format that holds its content, so mixed-version teams and CI
 pinned to an older Dictator keep working until someone uses the new feature.
 Format 2 added `boot_up_master`, `boot_up_slave` and `obj_flags`, which 0.5
 would drop on save; format 1 reads as format 2 unchanged.
+Format 3 added `srdo`, which 0.6 would drop on save.
 
 ### What "CanFestival-compatible" means here
 

@@ -264,6 +264,12 @@ fn var(s: &SubObject) -> Result<Var> {
         PdoMapping::Optional => attribute.push("ODA_TRPDO"),
         PdoMapping::No => {}
     }
+    match s.srdo {
+        Srdo::Tx => attribute.push("ODA_TSRDO"),
+        Srdo::Rx => attribute.push("ODA_RSRDO"),
+        Srdo::Trx => attribute.push("ODA_TRSRDO"),
+        Srdo::No => {}
+    }
     if len.is_none() && size > 1 {
         attribute.push("ODA_MB");
     }

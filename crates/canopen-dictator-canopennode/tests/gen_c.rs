@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use canopen_dictator_canopennode::{gen_c, xdd};
 use canopen_dictator_core::model::{
-    Access, DataType, Object, ObjectDictionary, ObjectKind, PdoMapping,
+    Access, DataType, Object, ObjectDictionary, ObjectKind, PdoMapping, Srdo,
 };
 use canopen_dictator_core::project;
 
@@ -100,6 +100,20 @@ fn no_access_omits_sdo_attribute() {
     sub.pdo = PdoMapping::Tpdo;
     let (c, _) = gen_c::generate(&od, "OD", "OD.h").unwrap();
     assert!(c.contains(".attribute = ODA_TPDO,"), "{c}");
+}
+
+#[test]
+fn srdo_attribute_follows_pdo_attribute() {
+    let mut od = example();
+    let sub = &mut od.objects.get_mut(&0x2000).unwrap().subs[0];
+    sub.access = Access::Rw;
+    sub.pdo = PdoMapping::Tpdo;
+    sub.srdo = Srdo::Rx;
+    let (c, _) = gen_c::generate(&od, "OD", "OD.h").unwrap();
+    assert!(
+        c.contains(".attribute = ODA_SDO_RW | ODA_TPDO | ODA_RSRDO"),
+        "{c}"
+    );
 }
 
 #[test]
