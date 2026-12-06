@@ -45,7 +45,7 @@ use toml::{Table, Value};
 use crate::model::*;
 
 /// When to raise it: docs/ARCHITECTURE.md, "Project file format".
-pub const FORMAT_VERSION: i64 = 2;
+pub const FORMAT_VERSION: i64 = 3;
 pub const EXTENSION: &str = "objdict";
 
 pub fn load(path: &Path) -> Result<ObjectDictionary> {
@@ -132,20 +132,28 @@ fn sub_fields(s: &SubObject, with_sub: bool, with_name: bool) -> Vec<(&'static s
     if s.string_length_min != 0 {
         f.push(("string_length_min", s.string_length_min.to_string()));
     }
+    if s.srdo != Srdo::No {
+        f.push(("srdo", quote(s.srdo.short())));
+    }
     f
 }
 
 pub fn to_toml(od: &ObjectDictionary) -> String {
     let mut o = String::new();
     let d = &od.device;
-    // Format 2 added the boot-up flags and obj_flags; files without them stay
-    // readable by format-1 builds.
-    let format =
-        if d.boot_up_master || d.boot_up_slave || od.objects.values().any(|o| o.obj_flags != 0) {
-            2
-        } else {
-            1
-        };
+    // Format 3 added srdo; format 2 added the boot-up flags and obj_flags.
+    // Files without newer keys stay readable by older builds.
+    let format = if od
+        .objects
+        .values()
+        .any(|o| o.subs.iter().any(|s| s.srdo != Srdo::No))
+    {
+        3
+    } else if d.boot_up_master || d.boot_up_slave || od.objects.values().any(|o| o.obj_flags != 0) {
+        2
+    } else {
+        1
+    };
     let _ = writeln!(o, "format = {format}\n");
     let _ = writeln!(o, "[device]");
     let _ = writeln!(o, "vendor_name = {}", quote(&d.vendor_name));
@@ -310,6 +318,8 @@ fn read_sub(t: &Table, sub: u8, name: String, ctx: &str) -> Result<SubObject> {
     let access = Access::from_short(acc).ok_or_else(|| anyhow!("{ctx}: unknown access {acc:?}"))?;
     let pdo = t.get("pdo").and_then(Value::as_str).unwrap_or("no");
     let pdo = PdoMapping::from_short(pdo).ok_or_else(|| anyhow!("{ctx}: unknown pdo {pdo:?}"))?;
+    let srdo = t.get("srdo").and_then(Value::as_str).unwrap_or("no");
+    let srdo = Srdo::from_short(srdo).ok_or_else(|| anyhow!("{ctx}: unknown srdo {srdo:?}"))?;
     Ok(SubObject {
         sub,
         name,
@@ -322,6 +332,7 @@ fn read_sub(t: &Table, sub: u8, name: String, ctx: &str) -> Result<SubObject> {
         description: String::new(),
         save: get_bool(t, "save"),
         string_length_min: get_int(t, "string_length_min").unwrap_or(0).max(0) as u32,
+        srdo,
     })
 }
 

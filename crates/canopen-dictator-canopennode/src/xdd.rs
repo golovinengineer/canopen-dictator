@@ -288,6 +288,11 @@ pub fn parse(xml: &str) -> Result<ObjectDictionary> {
                     .get("CO_stringLengthMin")
                     .and_then(|v| v.parse().ok())
                     .unwrap_or(0),
+                srdo: p
+                    .props
+                    .get("CO_accessSRDO")
+                    .and_then(|v| Srdo::from_short(v))
+                    .unwrap_or(Srdo::No),
             }
         };
 
@@ -481,9 +486,12 @@ fn object_properties(o: &mut String, obj: &Object) {
     property(o, "CO_flagsPDO", if obj.flags_pdo { "true" } else { "" });
 }
 
-fn string_length(o: &mut String, s: &SubObject) {
+fn sub_properties(o: &mut String, s: &SubObject) {
     if s.string_length_min > 0 {
         property(o, "CO_stringLengthMin", &s.string_length_min.to_string());
+    }
+    if s.srdo != Srdo::No {
+        property(o, "CO_accessSRDO", s.srdo.short());
     }
 }
 
@@ -723,7 +731,7 @@ pub fn generate(od: &ObjectDictionary, file_name: &str) -> Result<String> {
             write_value(&mut o, s)
                 .with_context(|| format!("not exported: {}", at(*index, obj, s)))?;
             object_properties(&mut o, obj);
-            string_length(&mut o, s);
+            sub_properties(&mut o, s);
             let _ = writeln!(o, "          </q1:parameter>");
             continue;
         }
@@ -745,7 +753,7 @@ pub fn generate(od: &ObjectDictionary, file_name: &str) -> Result<String> {
             param_start(&mut o, &uid, s.access, &s.name, &s.description);
             write_value(&mut o, s)
                 .with_context(|| format!("not exported: {}", at(*index, obj, s)))?;
-            string_length(&mut o, s);
+            sub_properties(&mut o, s);
             let _ = writeln!(o, "          </q1:parameter>");
         }
     }

@@ -460,7 +460,7 @@ impl Editor {
     }
 
     /// Set a field of the selected subindex: `name`, `type` (CiA name such
-    /// as `UNSIGNED16`), `access`, `pdo`, `default`, `min`, `max`,
+    /// as `UNSIGNED16`), `access`, `pdo`, `srdo`, `default`, `min`, `max`,
     /// `description`, `save` or `string_length_min`. A VAR's name follows the
     /// object's, so `name` is ignored there.
     ///
@@ -496,6 +496,10 @@ impl Editor {
                 "pdo" => {
                     s.pdo = PdoMapping::from_short(value)
                         .ok_or_else(|| anyhow!("unknown mapping {value}"))?
+                }
+                "srdo" => {
+                    s.srdo = Srdo::from_short(value)
+                        .ok_or_else(|| anyhow!("unknown SRDO access {value}"))?
                 }
                 "default" | "min" | "max" => {
                     if let Err(why) = check_value(value, s.data_type) {

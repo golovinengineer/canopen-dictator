@@ -51,6 +51,7 @@ export global App {
     in property <[string]> type-names;
     in property <[string]> access-names;
     in property <[string]> pdo-names;
+    in property <[string]> srdo-names;
 
     // Selected object.
     in property <bool> has-object;
@@ -75,6 +76,7 @@ export global App {
     in-out property <int> sub-type;
     in-out property <int> sub-access;
     in-out property <int> sub-pdo;
+    in-out property <int> sub-srdo;
     in-out property <string> sub-default;
     in-out property <string> sub-min;
     in-out property <string> sub-max;
@@ -787,13 +789,29 @@ component SubInspector inherits VerticalLayout {
         }
     }
 
-    Field {
-        label: "PDO mapping";
-        ComboBox {
-            model: App.pdo-names;
-            current-index <=> App.sub-pdo;
-            selected(value) => {
-                App.sub-edited("pdo", value);
+    HorizontalLayout {
+        spacing: Ui.gap;
+        Field {
+            label: "PDO mapping";
+            ComboBox {
+                min-width: 140px;
+                model: App.pdo-names;
+                current-index <=> App.sub-pdo;
+                selected(value) => {
+                    App.sub-edited("pdo", value);
+                }
+            }
+        }
+
+        Field {
+            label: "SRDO";
+            ComboBox {
+                min-width: 140px;
+                model: App.srdo-names;
+                current-index <=> App.sub-srdo;
+                selected(value) => {
+                    App.sub-edited("srdo", value);
+                }
             }
         }
     }

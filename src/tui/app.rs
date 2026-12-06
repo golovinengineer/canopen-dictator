@@ -441,6 +441,12 @@ impl App {
                 s.pdo.short(),
                 FieldKind::Choice(PdoMapping::ALL.map(PdoMapping::short).to_vec()),
             ),
+            Field::new(
+                "srdo",
+                "SRDO",
+                s.srdo.short(),
+                FieldKind::Choice(Srdo::ALL.map(Srdo::short).to_vec()),
+            ),
             Field::new("default", "Default", &s.default, FieldKind::Text).hint(VALUE_HINT),
             Field::new("min", "Minimum", &s.min, FieldKind::Text).hint(VALUE_HINT),
             Field::new("max", "Maximum", &s.max, FieldKind::Text).hint(VALUE_HINT),

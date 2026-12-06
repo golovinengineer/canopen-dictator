@@ -157,6 +157,14 @@ fn edits_minimum_string_length() {
 }
 
 #[test]
+fn edits_srdo() {
+    let mut ed = fresh();
+    ed.edit_sub("srdo", "trx").unwrap();
+    assert_eq!(ed.selected_sub_object().unwrap().srdo, Srdo::Trx);
+    assert!(ed.edit_sub("srdo", "other").is_err());
+}
+
+#[test]
 fn edits_export_stack() {
     let mut ed = fresh();
     assert_eq!(ed.od.export.stack, None);
