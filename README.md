@@ -640,6 +640,7 @@ sub = [
 ]
 ```
 
+- SDO access values are `ro`, `wo`, `rw`, `rwr`, `rww`, `const` and `no` (XDD `noAccess`: present in the dictionary but inaccessible over SDO).
 - A VAR keeps its value on the object table.
 - An ARRAY or RECORD lists its subindexes in `sub`, with sub 0 written
   explicitly.

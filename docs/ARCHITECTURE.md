@@ -98,7 +98,7 @@ In `crates/canopen-dictator-canopennode`. Each object is joined from
 label only repeats the name and is ignored. CANopenEditor writes OCTET_STRING
 and DOMAIN alike as `BITSTRING` and tells them apart by the default value;
 the import does the same (with a default: OCTET_STRING). More CANopenEditor
-behaviour is listed in `assets/example/README.md`.
+behaviour is listed in `assets/example/README.md`. XDD `noAccess` imports and exports as access `no`; formats without that value omit an all-`no` object.
 
 The export writes everything the import reads, disabled objects included
 (`CO_disabled`), laid out as CANopenEditor does: its golden test re-imports

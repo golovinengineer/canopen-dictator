@@ -66,7 +66,8 @@ fn xdd_access(s: &str) -> Access {
         "readWrite" => Access::Rw,
         "readWriteInput" => Access::Rwr,
         "readWriteOutput" => Access::Rww,
-        _ => Access::Ro, // "read", "noAccess"
+        "noAccess" => Access::No,
+        _ => Access::Ro, // "read" or unknown
     }
 }
 
@@ -397,6 +398,7 @@ fn param_start(o: &mut String, uid: &str, access: Access, name: &str, descriptio
         Access::Rwr => " access=\"readWriteInput\"",
         Access::Rww => " access=\"readWriteOutput\"",
         Access::Const => " access=\"const\"",
+        Access::No => " access=\"noAccess\"",
     };
     let _ = writeln!(o, "          <q1:parameter uniqueID=\"{uid}\"{access}>");
     if description.is_empty() {

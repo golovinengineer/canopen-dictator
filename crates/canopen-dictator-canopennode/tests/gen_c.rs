@@ -3,7 +3,9 @@
 use std::path::PathBuf;
 
 use canopen_dictator_canopennode::{gen_c, xdd};
-use canopen_dictator_core::model::{DataType, Object, ObjectDictionary, ObjectKind};
+use canopen_dictator_core::model::{
+    Access, DataType, Object, ObjectDictionary, ObjectKind, PdoMapping,
+};
 use canopen_dictator_core::project;
 
 fn asset(path: &str) -> PathBuf {
@@ -83,6 +85,21 @@ fn name_prefixes_dictionary_symbols() {
 
 fn example() -> ObjectDictionary {
     project::load(&asset("example/example.objdict")).unwrap()
+}
+
+#[test]
+fn no_access_omits_sdo_attribute() {
+    let mut od = example();
+    let sub = &mut od.objects.get_mut(&0x2000).unwrap().subs[0];
+    sub.access = Access::No;
+    sub.pdo = PdoMapping::No;
+    let (c, _) = gen_c::generate(&od, "OD", "OD.h").unwrap();
+    assert!(c.contains(".attribute = 0,"), "{c}");
+
+    let sub = &mut od.objects.get_mut(&0x2000).unwrap().subs[0];
+    sub.pdo = PdoMapping::Tpdo;
+    let (c, _) = gen_c::generate(&od, "OD", "OD.h").unwrap();
+    assert!(c.contains(".attribute = ODA_TPDO,"), "{c}");
 }
 
 #[test]

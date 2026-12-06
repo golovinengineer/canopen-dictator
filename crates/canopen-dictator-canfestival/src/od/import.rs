@@ -178,6 +178,7 @@ fn data_type(ty: i128, ctx: &str) -> Result<DataType> {
 
 fn access(a: &str, ctx: &str) -> Result<Access> {
     Access::from_short(&a.to_ascii_lowercase())
+        .filter(|a| *a != Access::No)
         .ok_or_else(|| anyhow!("{ctx}: unknown access {a:?}"))
 }
 

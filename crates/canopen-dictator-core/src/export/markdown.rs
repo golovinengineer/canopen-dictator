@@ -33,6 +33,7 @@ fn sdo(a: Access) -> &'static str {
         Access::Ro | Access::Const => "ro",
         Access::Wo => "wo",
         Access::Rw | Access::Rwr | Access::Rww => "rw",
+        Access::No => "no",
     }
 }
 

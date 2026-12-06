@@ -5,6 +5,8 @@
 
 use std::collections::BTreeMap;
 
+use anyhow::bail;
+
 /// CANopen basic data types (CiA 301 index 0x0001..0x001B).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum DataType {
@@ -210,16 +212,18 @@ pub enum Access {
     Rwr,
     Rww,
     Const,
+    No,
 }
 
 impl Access {
-    pub const ALL: [Access; 6] = [
+    pub const ALL: [Access; 7] = [
         Access::Ro,
         Access::Wo,
         Access::Rw,
         Access::Rwr,
         Access::Rww,
         Access::Const,
+        Access::No,
     ];
 
     pub fn short(self) -> &'static str {
@@ -230,6 +234,7 @@ impl Access {
             Access::Rwr => "rwr",
             Access::Rww => "rww",
             Access::Const => "const",
+            Access::No => "no",
         }
     }
 
@@ -578,6 +583,55 @@ impl ObjectDictionary {
             .iter()
             .filter(|(_, o)| !o.disabled)
             .map(|(i, o)| (*i, o))
+    }
+
+    /// A copy for the formats with no "no access" (EDS, DCF, CanFestival):
+    /// enabled objects none of whose subs is accessible are disabled, with a
+    /// warning each. Refuses an object only some subs of which have no
+    /// access, and a dropped object that a PDO still maps.
+    pub fn without_no_access(&self) -> anyhow::Result<(ObjectDictionary, Vec<String>)> {
+        let mut od = self.clone();
+        let mut warnings = Vec::new();
+        let mut dropped = Vec::new();
+        for (index, obj) in self.enabled() {
+            let no = obj.subs.iter().filter(|s| s.access == Access::No).count();
+            if no == 0 {
+                continue;
+            }
+            if no != obj.subs.len() {
+                bail!(
+                    "0x{index:04X} {}: only some sub-indexes have no access, which EDS, DCF \
+                     and CanFestival can't carry; give them all the same access or disable \
+                     the object",
+                    obj.name
+                );
+            }
+            od.objects.get_mut(&index).unwrap().disabled = true;
+            dropped.push(index);
+            warnings.push(format!(
+                "0x{index:04X} {}: no access, left out of EDS, DCF and CanFestival exports",
+                obj.name
+            ));
+        }
+        for (index, pdo) in od.enabled() {
+            if !matches!(index, 0x1600..=0x17FF | 0x1A00..=0x1BFF) {
+                continue;
+            }
+            for s in pdo.subs.iter().filter(|s| s.sub > 0) {
+                if let Some(m) = parse_int(&s.default)
+                    .map(|v| (v >> 16) as u16)
+                    .filter(|m| dropped.contains(m))
+                {
+                    bail!(
+                        "0x{m:04X} {}: no access, so EDS, DCF and CanFestival exports leave \
+                         it out, but PDO mapping 0x{index:04X} maps it; give it access or \
+                         remove the mapping",
+                        self.objects[&m].name
+                    );
+                }
+            }
+        }
+        Ok((od, warnings))
     }
 
     /// Every default, minimum and maximum of an enabled object that

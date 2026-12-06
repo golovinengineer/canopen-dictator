@@ -16,7 +16,7 @@ fn stable(text: &str) -> Vec<&str> {
 #[test]
 fn eds_matches_canopeneditor_export() {
     let od = common::sample_project();
-    let ours = eds::generate(&od, "example.eds");
+    let ours = eds::generate(&od, "example.eds").unwrap();
     let theirs = common::read_asset("example.eds");
     let (a, b) = (stable(&ours), stable(&theirs));
     for (n, (x, y)) in a.iter().zip(b.iter()).enumerate() {
@@ -29,7 +29,7 @@ fn eds_matches_canopeneditor_export() {
 fn dcf_matches_canopeneditor_export_but_for_the_values() {
     let mut od = common::sample_project();
     od.canfestival.node_id = 5;
-    let ours = eds::generate_dcf(&od, "example-cia.dcf");
+    let ours = eds::generate_dcf(&od, "example-cia.dcf").unwrap();
     // CANopenEditor leaves these empty or 0: the XDD has no configured values.
     let masked = |text: &str| -> Vec<String> {
         stable(text)
@@ -68,8 +68,17 @@ fn dcf_matches_canopeneditor_export_but_for_the_values() {
 
     // A result too big for the type keeps the formula.
     od.objects.get_mut(&0x2005).unwrap().subs[0].default = "$NODEID+0xFF".into();
-    let ours = eds::generate_dcf(&od, "example-cia.dcf");
+    let ours = eds::generate_dcf(&od, "example-cia.dcf").unwrap();
     assert!(ours.contains("DefaultValue=$NODEID+0xFF\nParameterValue=$NODEID+0xFF\n"));
+}
+
+#[test]
+fn no_access_object_is_left_out() {
+    let mut od = common::sample_project();
+    od.objects.get_mut(&0x2000).unwrap().subs[0].access = Access::No;
+    let text = eds::generate(&od, "example.eds").unwrap();
+    assert!(!text.contains("\n[2000]\n"));
+    assert!(!text.contains("=0x2000"));
 }
 
 #[test]
@@ -97,7 +106,7 @@ fn eds_import_matches_project_and_exports_back() {
     }
     assert_eq!(od, project);
 
-    let ours = eds::generate(&od, "example.eds");
+    let ours = eds::generate(&od, "example.eds").unwrap();
     let theirs = common::read_asset("example.eds");
     assert_eq!(stable(&ours), stable(&theirs));
 }
@@ -112,7 +121,7 @@ fn odd_types_round_trip() {
     let od = canopen_dictator_core::eds::parse(text).unwrap();
     assert_eq!(od.objects[&0x2100].subs[0].data_type, DataType::U40);
     assert_eq!(od.objects[&0x2101].subs[0].data_type, DataType::TimeOfDay);
-    let exported = eds::generate(&od, "odd.eds");
+    let exported = eds::generate(&od, "odd.eds").unwrap();
     assert!(exported.contains("DataType=0x0018"), "{exported}");
     assert!(exported.contains("DataType=0x000C"), "{exported}");
     let back = canopen_dictator_core::eds::parse(&exported).unwrap();
@@ -131,7 +140,7 @@ fn boot_up_flags_and_obj_flags_round_trip() {
     assert!(od.device.boot_up_master && od.device.boot_up_slave);
     assert_eq!(od.objects[&0x2005].obj_flags, 3);
     assert_eq!(od.objects[&0x2100].obj_flags, 1);
-    let ours = eds::generate(&od, "example.eds");
+    let ours = eds::generate(&od, "example.eds").unwrap();
     assert_eq!(stable(&ours), stable(&theirs));
 }
 

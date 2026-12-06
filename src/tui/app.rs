@@ -10,8 +10,8 @@ use anyhow::{Result, anyhow};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::widgets::{ListState, TableState};
 
+use canopen_dictator_canopennode::defaults;
 use canopen_dictator_canopennode::gen_c::DEFAULT_NAME;
-use canopen_dictator_canopennode::{defaults, xdd};
 use canopen_dictator_core::editor::{Editor, ListRow, SettingField, value_ok};
 use canopen_dictator_core::model::*;
 use canopen_dictator_core::project;
@@ -882,11 +882,7 @@ impl App {
 
     fn export_to(&mut self, kind: ExportKind, path: PathBuf) {
         self.mode = Mode::Normal;
-        let warnings = match kind {
-            ExportKind::CanopenNode => defaults::check(&self.ed.od),
-            ExportKind::Xdd => xdd::warnings(&self.ed.od),
-            _ => Vec::new(),
-        };
+        let warnings = io::export_warnings(&self.ed.od, kind.target(), kind.stack());
         match kind.run(&self.ed, &path) {
             Ok(()) => {
                 io::remember_export(&mut self.ed, kind.target(), &path, kind.stack());

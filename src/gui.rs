@@ -14,8 +14,8 @@ use std::rc::Rc;
 use anyhow::Result;
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
+use canopen_dictator_canopennode::defaults;
 use canopen_dictator_canopennode::gen_c::DEFAULT_NAME;
-use canopen_dictator_canopennode::{defaults, xdd};
 use canopen_dictator_core::editor::{self, Editor, ListRow, SettingField};
 use canopen_dictator_core::model::*;
 use canopen_dictator_core::project;
@@ -573,7 +573,6 @@ impl Gui {
         kind: io::ExportTarget,
         stack: Option<Stack>,
         dialog: ExportDialog<'_>,
-        warnings: &[String],
         run: impl FnOnce(&ObjectDictionary, &Path) -> Result<()>,
     ) -> Result<()> {
         let Some(path) = self
@@ -584,13 +583,14 @@ impl Gui {
         else {
             return Ok(());
         };
+        let warnings = io::export_warnings(&self.editor.borrow().od, kind, stack);
         run(&self.editor.borrow().od, &path)?;
         io::remember_export(&mut self.editor.borrow_mut(), kind, &path, stack);
         self.refresh_dirty();
         self.refresh_settings();
         self.status(io::with_warnings(
             format!("Exported {} to {}", dialog.what, path.display()),
-            warnings,
+            &warnings,
         ));
         Ok(())
     }
@@ -870,7 +870,6 @@ pub fn run(initial: Option<PathBuf>) -> Result<()> {
             default_name: "ObjDict.c",
             ext: "c",
         },
-        &[],
         io::export_c
     ));
     on!(on_export_c_upstream, |g| g.export(
@@ -881,11 +880,9 @@ pub fn run(initial: Option<PathBuf>) -> Result<()> {
             default_name: "ObjDict.c",
             ext: "c",
         },
-        &[],
         io::export_c_upstream
     ));
     on!(on_export_canopennode, |g| {
-        let warnings = defaults::check(&g.editor.borrow().od);
         g.export(
             io::ExportTarget::C,
             Some(Stack::CanopenNode),
@@ -894,7 +891,6 @@ pub fn run(initial: Option<PathBuf>) -> Result<()> {
                 default_name: "OD.c",
                 ext: "c",
             },
-            &warnings,
             |od, path| io::export_canopennode(od, path, DEFAULT_NAME),
         )
     });
@@ -906,7 +902,6 @@ pub fn run(initial: Option<PathBuf>) -> Result<()> {
             default_name: "ObjDict.od",
             ext: "od",
         },
-        &[],
         io::export_od
     ));
     on!(on_export_dcf, |g| g.export(
@@ -917,7 +912,6 @@ pub fn run(initial: Option<PathBuf>) -> Result<()> {
             default_name: "ObjDict.dcf",
             ext: "dcf",
         },
-        &[],
         io::export_dcf
     ));
     on!(on_export_eds, |g| {
@@ -930,7 +924,6 @@ pub fn run(initial: Option<PathBuf>) -> Result<()> {
                 default_name: &name,
                 ext: "eds",
             },
-            &[],
             io::export_eds,
         )
     });
@@ -944,13 +937,11 @@ pub fn run(initial: Option<PathBuf>) -> Result<()> {
                 default_name: &name,
                 ext: "dcf",
             },
-            &[],
             io::export_cia_dcf,
         )
     });
     on!(on_export_xdd, |g| {
         let name = format!("{}.xdd", g.editor.borrow().project_stem());
-        let warnings = xdd::warnings(&g.editor.borrow().od);
         g.export(
             io::ExportTarget::Xdd,
             None,
@@ -959,7 +950,6 @@ pub fn run(initial: Option<PathBuf>) -> Result<()> {
                 default_name: &name,
                 ext: "xdd",
             },
-            &warnings,
             io::export_xdd,
         )
     });
@@ -974,7 +964,6 @@ pub fn run(initial: Option<PathBuf>) -> Result<()> {
                 default_name: &format!("{stem}.md"),
                 ext: "md",
             },
-            &[],
             |od, path| io::export_markdown(od, path, &project),
         )
     });

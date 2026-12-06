@@ -56,14 +56,16 @@ pub const NONSTRING_DEFINE: &str = "
 
 /// Generated sources: `(c_file, header_file)`.
 pub fn generate(od: &ObjectDictionary, header_name: &str) -> Result<(String, String)> {
-    check_types(od)?;
-    generate_from_node(&CfNode::from_model(od)?, header_name, false)
+    let (od, _) = od.without_no_access()?;
+    check_types(&od)?;
+    generate_from_node(&CfNode::from_model(&od)?, header_name, false)
 }
 
 /// Generated sources for current upstream CanFestival: `(c_file, header_file)`.
 pub fn generate_upstream(od: &ObjectDictionary, header_name: &str) -> Result<(String, String)> {
-    check_types(od)?;
-    generate_from_node(&CfNode::from_model(od)?, header_name, true)
+    let (od, _) = od.without_no_access()?;
+    check_types(&od)?;
+    generate_from_node(&CfNode::from_model(&od)?, header_name, true)
 }
 
 /// Enabled objects with a type CanFestival has no C type for. gen_cfile

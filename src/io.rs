@@ -157,14 +157,31 @@ pub fn export_all(
     let mut warnings = Vec::new();
     for (kind, path) in &targets {
         export_target(*kind, od, path, project_name)?;
-        if *kind == ExportTarget::C && od.export.stack == Some(Stack::CanopenNode) {
-            warnings.extend(canopen_dictator_canopennode::defaults::check(od));
-        }
-        if *kind == ExportTarget::Xdd {
-            warnings.extend(xdd::warnings(od));
+        for w in export_warnings(od, *kind, od.export.stack) {
+            if !warnings.contains(&w) {
+                warnings.push(w);
+            }
         }
     }
     Ok((targets.len(), warnings))
+}
+
+/// What exporting `od` as `kind` (C for `stack`, co_stack if `None`) can't
+/// carry or reports; the export itself refuses what it can't write at all.
+#[cfg(any(feature = "gui", feature = "tui"))]
+pub fn export_warnings(
+    od: &ObjectDictionary,
+    kind: ExportTarget,
+    stack: Option<Stack>,
+) -> Vec<String> {
+    match (kind, stack) {
+        (ExportTarget::C, Some(Stack::CanopenNode)) => {
+            canopen_dictator_canopennode::defaults::check(od)
+        }
+        (ExportTarget::Xdd, _) => xdd::warnings(od),
+        (ExportTarget::Markdown, _) => Vec::new(),
+        _ => od.without_no_access().map(|(_, w)| w).unwrap_or_default(),
+    }
 }
 
 fn extension(path: &Path) -> String {
@@ -320,12 +337,12 @@ pub fn export_dcf(od: &ObjectDictionary, path: &Path) -> Result<()> {
 
 pub fn export_eds(od: &ObjectDictionary, path: &Path) -> Result<()> {
     check_values(od)?;
-    write(path, export::eds::generate(od, &file_name(path)?))
+    write(path, export::eds::generate(od, &file_name(path)?)?)
 }
 
 pub fn export_cia_dcf(od: &ObjectDictionary, path: &Path) -> Result<()> {
     check_values(od)?;
-    write(path, export::eds::generate_dcf(od, &file_name(path)?))
+    write(path, export::eds::generate_dcf(od, &file_name(path)?)?)
 }
 
 /// CANopenEditor XDD, disabled objects included.
