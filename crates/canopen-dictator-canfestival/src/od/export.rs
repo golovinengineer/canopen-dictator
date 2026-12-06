@@ -201,6 +201,15 @@ pub fn to_node(od: &ObjectDictionary) -> Result<Py> {
             }
             Ok(0xA0 + k as u16)
         };
+        // objdictedit's `buffer_size` param: CO_stringLengthMin of a string, as text.
+        let buffer_size = |so: &SubObject| {
+            let string = matches!(
+                so.data_type,
+                DataType::VisibleString | DataType::OctetString
+            );
+            (string && so.string_length_min > 0)
+                .then(|| (s("buffer_size"), s(&so.string_length_min.to_string())))
+        };
         let mut index_params = Vec::new();
         if obj.callback {
             index_params.push((s("callback"), Py::Bool(true)));
@@ -243,6 +252,7 @@ pub fn to_node(od: &ObjectDictionary) -> Result<Py> {
                 if !so.description.is_empty() {
                     p.push((s("comment"), s(&so.description)));
                 }
+                p.extend(buffer_size(so));
                 if !p.is_empty() {
                     index_params.push((Py::Int(so.sub as i128), Py::Dict(p)));
                 }
@@ -267,6 +277,7 @@ pub fn to_node(od: &ObjectDictionary) -> Result<Py> {
             if so.save {
                 index_params.push((s("save"), Py::Bool(true)));
             }
+            index_params.extend(buffer_size(so));
         }
         if !index_params.is_empty() {
             params.push((Py::Int(index as i128), Py::Dict(index_params)));

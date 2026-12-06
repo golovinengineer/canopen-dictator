@@ -65,6 +65,9 @@ dictator_add_object_dictionary(od_b
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/../../assets/example/example.objdict" project_stack_text)
 string(REPLACE "[object.0x200D]\nname = \"Demo unicode string\""
   "[object.0x200D]\nname = \"Demo unicode string\"\ndisabled = true" project_stack_text "${project_stack_text}")
+# gen_cfile refuses a mapped DOMAIN without a default, and so does Dictator.
+string(REPLACE "[object.0x200E]\nname = \"Demo domain\""
+  "[object.0x200E]\nname = \"Demo domain\"\ndisabled = true" project_stack_text "${project_stack_text}")
 string(FIND "${project_stack_text}" "\n[object." project_stack_object)
 string(SUBSTRING "${project_stack_text}" 0 ${project_stack_object} project_stack_head)
 math(EXPR project_stack_tail_start "${project_stack_object} + 1")

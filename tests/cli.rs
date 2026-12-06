@@ -181,10 +181,12 @@ fn export_uses_and_overrides_project_setup() {
     let project = dir.join("device.objdict");
     std::fs::create_dir_all(&dir).unwrap();
     let mut text = std::fs::read_to_string(source).unwrap();
-    text = text.replace(
-        "[object.0x200D]\nname = \"Demo unicode string\"",
-        "[object.0x200D]\nname = \"Demo unicode string\"\ndisabled = true",
-    );
+    for (index, name) in [(0x200D, "Demo unicode string"), (0x200E, "Demo domain")] {
+        text = text.replace(
+            &format!("[object.0x{index:04X}]\nname = \"{name}\""),
+            &format!("[object.0x{index:04X}]\nname = \"{name}\"\ndisabled = true"),
+        );
+    }
     let marker = text.find("\n[object.").unwrap();
     text.insert_str(
         marker,

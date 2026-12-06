@@ -56,8 +56,7 @@ fn no_access_object_is_left_out_of_c() {
 
 /// The checked-in example keeps a UNICODE_STRING object (0x200D), which
 /// CanFestival has no C type for: the export names it and says how to get
-/// past it. Disabled, the rest exports (DOMAIN 0x200E without a default is
-/// fine for the generator).
+/// past it. Disabled, the rest exports.
 #[test]
 fn unicode_string_object_is_named_and_can_be_disabled() {
     let mut od = canopen_dictator_core::project::load(&common::asset("example.objdict")).unwrap();
@@ -70,7 +69,43 @@ fn unicode_string_object_is_named_and_can_be_disabled() {
     assert!(!err.contains("!!!"), "{err}");
 
     od.objects.get_mut(&0x200D).unwrap().disabled = true;
-    gen_c::generate(&od, "ObjDict.h").unwrap();
+    let err = gen_c::generate(&od, "ObjDict.h").unwrap_err().to_string();
+    assert!(err.contains("0x200E \"Demo domain\""), "{err}");
+    assert!(err.contains("mapped DOMAIN needs a default value"), "{err}");
+}
+
+/// co_stack: a string's room is CO_stringLengthMin, at least the value; an
+/// identical string ARRAY's elements get the longest room, each subindex its
+/// own (else DefaultStringSize, 10); a mapped DOMAIN without a default is
+/// refused.
+#[test]
+fn string_array_rooms_and_domain_defaults_are_checked() {
+    use canopen_dictator_canfestival::{ds301, node};
+    let mut od = common::canfestival_project();
+    let mut node = node::CfNode::from_model(&od).unwrap();
+    let array = node.entries.get_mut(&0x2100).unwrap();
+    array.structure |= ds301::OD_IDENTICAL_SUBINDEXES;
+    for (i, sub) in array.subs.iter_mut().enumerate().skip(1) {
+        sub.data_type = DataType::VisibleString;
+        sub.value = node::Value::Str(format!("v{i}"));
+    }
+    array.subs[1].string_size = 12;
+    let (c, _) = gen_c::generate_from_node(&node, "ObjDict.h", false).unwrap();
+    assert!(c.contains("char ExampleDevice_Demo_array[][12]"), "{c}");
+    assert!(c.contains("visible_string, 12, .pObject=&ExampleDevice_Demo_array[0]"));
+    assert!(c.contains("visible_string, 10, .pObject=&ExampleDevice_Demo_array[1]"));
+
+    // A room shorter than the value still holds it ("hello").
+    od.objects.get_mut(&0x200B).unwrap().subs[0].string_length_min = 2;
+    let (c, _) = gen_c::generate(&od, "ObjDict.h").unwrap();
+    assert!(
+        c.contains("char ExampleDevice_Demo_visible_string[5]"),
+        "{c}"
+    );
+
+    od.objects.get_mut(&0x200E).unwrap().disabled = false;
+    let err = gen_c::generate(&od, "ObjDict.h").unwrap_err().to_string();
+    assert!(err.contains("0x200E \"Demo domain\""), "{err}");
 }
 
 #[test]

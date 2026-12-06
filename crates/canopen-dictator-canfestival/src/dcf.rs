@@ -150,27 +150,35 @@ pub fn generate(od: &ObjectDictionary, file_name: &str) -> Result<String> {
         "\n[CanFestivalNode]\nNodeName={name}\nNodeType={ty}\nNodeID=0x{id:02X}\n\
          Description={description}\nProfileName={profile}\nDefaultStringSize={size}\n"
     )?;
-    let params = items(node.attr("ParamsDictionary"));
-    if !params.is_empty() {
-        out += "\n[CanFestivalParams]\n";
-        let (empty, no) = (Py::Str(String::new()), Py::Bool(false));
-        let line = |p: &Py| {
-            let get = |key, default| json(p.get_str(key).unwrap_or(default));
-            let (comment, save) = (get("comment", &empty), get("save", &no));
-            let callback = get("callback", &empty);
-            format!("{{\"comment\": {comment}, \"save\": {save}, \"callback\": {callback}}}")
-        };
-        for (k, p) in params {
-            let index = index_of(k);
-            if items(Some(p)).iter().any(|(k, _)| matches!(k, Py::Str(_))) {
-                writeln!(out, "0x{index:04X}={}", line(p))?;
-            }
-            for (k, sub) in items(Some(p)) {
-                if let Py::Int(s) = k {
-                    writeln!(out, "0x{index:04X},0x{s:02X}={}", line(sub))?;
-                }
+    // Upstream params have no buffer_size: an entry with nothing else is left out.
+    let has_params = |p: &Py| {
+        ["comment", "save", "callback"]
+            .iter()
+            .any(|k| p.get_str(k).is_some())
+    };
+    let (empty, no) = (Py::Str(String::new()), Py::Bool(false));
+    let line = |p: &Py| {
+        let get = |key, default| json(p.get_str(key).unwrap_or(default));
+        let (comment, save) = (get("comment", &empty), get("save", &no));
+        let callback = get("callback", &empty);
+        format!("{{\"comment\": {comment}, \"save\": {save}, \"callback\": {callback}}}")
+    };
+    let mut params = String::new();
+    for (k, p) in items(node.attr("ParamsDictionary")) {
+        let index = index_of(k);
+        if has_params(p) {
+            writeln!(params, "0x{index:04X}={}", line(p))?;
+        }
+        for (k, sub) in items(Some(p)) {
+            if let Py::Int(s) = k
+                && has_params(sub)
+            {
+                writeln!(params, "0x{index:04X},0x{s:02X}={}", line(sub))?;
             }
         }
+    }
+    if !params.is_empty() {
+        write!(out, "\n[CanFestivalParams]\n{params}")?;
     }
     let mapping = items(node.attr("UserMapping"));
     if !mapping.is_empty() {

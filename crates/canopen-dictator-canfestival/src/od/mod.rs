@@ -15,7 +15,7 @@
 //!   Profile -> DS302 -> UserMapping, then the DS-301 table (`node.py:
 //!   GetEntryInfos / GetSubentryInfos`);
 //! - `ParamsDictionary`: per index `callback`, and per entry/sub `comment`,
-//!   `save`, `buffer_size`;
+//!   `save`, `buffer_size` (the latter mapped to `string_length_min`);
 //! - `Name`, `Type`, `Description`, `DefaultStringSize`.
 //!
 //! Like `objdictedit` (`nodemanager.py: OpenFileInCurrent`), the node id

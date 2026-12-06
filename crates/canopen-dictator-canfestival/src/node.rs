@@ -37,6 +37,8 @@ pub struct CfSub {
     /// `RO`, `WO`, `RW` or `CONST`.
     pub access: &'static str,
     pub value: Value,
+    /// CO_stringLengthMin of a string sub (co_stack `buffer_size`); 0 = unset.
+    pub string_size: usize,
     /// See [`value_range`].
     pub range: Option<(Value, Value)>,
     pub save: bool,
@@ -293,6 +295,11 @@ impl CfNode {
                     data_type,
                     access,
                     value,
+                    string_size: project_sub
+                        .filter(|_| {
+                            matches!(data_type, DataType::VisibleString | DataType::OctetString)
+                        })
+                        .map_or(0, |s| s.string_length_min as usize),
                     // Only where a .od can hold a user type: the sub-entries
                     // of user-mapped objects, not an ARRAY/RECORD's sub 0.
                     range: match project_sub {

@@ -192,8 +192,8 @@ Names, types and access come from the file's `Profile` / `DS302` /
 - CanFestival's PDO flag is a bool, so mappable subs become `optional`;
 - a VAR's sub name is replaced by the entry name (the project file keeps one
   name per VAR; differs for 0x1006 in the DS-301 table);
-- per-entry `buffer_size` is dropped with a warning; user value-range types
-  become the type and limits of the sub-objects that use them;
+- per-entry string `buffer_size` becomes `string_length_min`; user value-range
+  types become the type and limits of the sub-objects that use them;
 - objects that were disabled in the XDD never reached the `.od`, so an `.od`
   import has fewer objects than the XDD import of the same project.
 

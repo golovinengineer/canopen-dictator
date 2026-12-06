@@ -23,7 +23,7 @@ extern UNS32 ExampleDevice_Demo_unsigned32;		/* Mapped at index 0x2007, subindex
 extern UNS64 ExampleDevice_Demo_unsigned64;		/* Mapped at index 0x2008, subindex 0x00*/
 extern REAL32 ExampleDevice_Demo_real32;		/* Mapped at index 0x2009, subindex 0x00*/
 extern REAL64 ExampleDevice_Demo_real64;		/* Mapped at index 0x200A, subindex 0x00*/
-extern char ExampleDevice_Demo_visible_string[10];		/* Mapped at index 0x200B, subindex 0x00*/
+extern char ExampleDevice_Demo_visible_string[16];		/* Mapped at index 0x200B, subindex 0x00*/
 extern char ExampleDevice_Demo_octet_string[11];		/* Mapped at index 0x200C, subindex 0x00*/
 extern const CONSTSTORE UNS16 ExampleDevice_Demo_constant;		/* Mapped at index 0x200F, subindex 0x00*/
 extern UNS32 ExampleDevice_Demo_write_only;		/* Mapped at index 0x2010, subindex 0x00*/
@@ -42,7 +42,7 @@ extern INTEGER32 ExampleDevice_Demo_record_Position;		/* Mapped at index 0x2101,
 extern REAL32 ExampleDevice_Demo_record_Gain;		/* Mapped at index 0x2101, subindex 0x03 */
 extern UNS8 ExampleDevice_Demo_record_Compatibility_Entry;		/* Mapped at index 0x2101, subindex 0x04 */
 extern UNS8 ExampleDevice_Demo_record_Enable;		/* Mapped at index 0x2101, subindex 0x05 */
-extern char ExampleDevice_Demo_record_Label[10];		/* Mapped at index 0x2101, subindex 0x06 */
+extern char ExampleDevice_Demo_record_Label[12];		/* Mapped at index 0x2101, subindex 0x06 */
 extern REAL32 ExampleDevice_Demo_parameters_Ratio;		/* Mapped at index 0x2102, subindex 0x01 */
 extern UNS16 ExampleDevice_Demo_parameters_Timeout;		/* Mapped at index 0x2102, subindex 0x02 */
 extern UNS8 ExampleDevice_Demo_parameters_Mode;		/* Mapped at index 0x2102, subindex 0x03 */
