@@ -3,7 +3,8 @@
 
 mod common;
 
-use canopen_dictator_canfestival::gen_c;
+use canopen_dictator_canfestival::{dcf, gen_c, od};
+use canopen_dictator_core::model::{DataType, ObjectDictionary};
 
 /// `ObjDict.c/.h` were made by CanFestival's gen_cfile from `example.od`,
 /// which objdictedit imported from `example.eds` (see assets/example).
@@ -31,6 +32,65 @@ fn unicode_string_object_is_named_and_can_be_disabled() {
 
     od.objects.get_mut(&0x200D).unwrap().disabled = true;
     gen_c::generate(&od, "ObjDict.h").unwrap();
+}
+
+#[test]
+fn odd_integer_types_generate_co_stack_and_upstream_c() {
+    let mut od = common::canfestival_project();
+    let record = od.objects.get_mut(&0x2101).unwrap();
+    record.subs[1].data_type = DataType::U24;
+    record.subs[2].data_type = DataType::I40;
+    let (c, h) = gen_c::generate(&od, "ObjDict.h").unwrap();
+    let both = format!("{c}\n{h}");
+    assert!(
+        both.contains("UNS24 ExampleDevice_Demo_record_Status"),
+        "{both}"
+    );
+    assert!(
+        both.contains("INTEGER40 ExampleDevice_Demo_record_Position"),
+        "{both}"
+    );
+    assert!(both.contains("uint24, sizeof (UNS24)"), "{both}");
+    assert!(both.contains("int40, sizeof (INTEGER40)"), "{both}");
+    let (upstream, upstream_h) = gen_c::generate_upstream(&od, "ObjDict.h").unwrap();
+    assert!(format!("{upstream}\n{upstream_h}").contains("cf_uint24, sizeof (UNS24)"));
+}
+
+#[test]
+fn time_of_day_object_is_refused() {
+    let mut od = common::canfestival_project();
+    let object = od.objects.get_mut(&0x2000).unwrap();
+    object.subs[0].data_type = DataType::TimeOfDay;
+    let err = gen_c::generate(&od, "ObjDict.h").unwrap_err().to_string();
+    assert!(err.contains("CanFestival has no C type"), "{err}");
+    assert!(err.contains("0x2000 Demo boolean (TIME_OF_DAY)"), "{err}");
+}
+
+#[test]
+fn odd_types_round_trip_through_od_and_dcf() {
+    let mut project = common::canfestival_project();
+    let record = project.objects.get_mut(&0x2101).unwrap();
+    for (sub, t, default) in [
+        (1, DataType::U24, "0xABCDEF"),
+        (2, DataType::I40, "-5"),
+        (3, DataType::TimeOfDay, "0x000000000123"),
+    ] {
+        record.subs[sub].data_type = t;
+        record.subs[sub].default = default.into();
+    }
+    // Type and default only: PDO direction and limits don't survive these formats.
+    let typed = |o: &ObjectDictionary| -> Vec<_> {
+        o.objects[&0x2101].subs[1..4]
+            .iter()
+            .map(|s| (s.data_type, s.default.clone()))
+            .collect()
+    };
+    let via_od = od::parse(&od::generate(&project).unwrap()).unwrap().od;
+    let via_dcf = dcf::parse(&dcf::generate(&project, "example.dcf").unwrap())
+        .unwrap()
+        .od;
+    assert_eq!(typed(&via_od), typed(&project));
+    assert_eq!(typed(&via_dcf), typed(&project));
 }
 
 /// The node name prefixes every C name, so it must be a C identifier.

@@ -166,34 +166,14 @@ fn find_sub(e: &EntryDef, base: u16, index: u16, sub: u8) -> Option<SubDef> {
     Some(info)
 }
 
-/// Names of CanFestival types the model does not have (yet).
-fn cf_type_name(ty: i128) -> Option<&'static str> {
-    Some(match ty {
-        0x0C => "TIME_OF_DAY",
-        0x0D => "TIME_DIFFERENCE",
-        0x10 => "INTEGER24",
-        0x12 => "INTEGER40",
-        0x13 => "INTEGER48",
-        0x14 => "INTEGER56",
-        0x16 => "UNSIGNED24",
-        0x18 => "UNSIGNED40",
-        0x19 => "UNSIGNED48",
-        0x1A => "UNSIGNED56",
-        _ => return None,
-    })
-}
-
 fn data_type(ty: i128, ctx: &str) -> Result<DataType> {
     if let Some(t) = u16::try_from(ty).ok().and_then(DataType::from_cia_index) {
         return Ok(t);
     }
-    match cf_type_name(ty) {
-        Some(name) => bail!("{ctx}: data type {name} is not supported yet"),
-        None if (0xA0..0x1000).contains(&ty) => {
-            bail!("{ctx}: user-defined value range type 0x{ty:04X} is not supported yet")
-        }
-        None => bail!("{ctx}: unknown data type 0x{ty:04X}"),
+    if (0xA0..0x1000).contains(&ty) {
+        bail!("{ctx}: user-defined value range type 0x{ty:04X} is not supported yet")
     }
+    bail!("{ctx}: unknown data type 0x{ty:04X}")
 }
 
 fn access(a: &str, ctx: &str) -> Result<Access> {
@@ -213,7 +193,11 @@ pub(crate) fn format_value(v: &Py, t: DataType, ctx: &str) -> Result<String> {
             let width = match t {
                 DataType::U8 => 2,
                 DataType::U16 => 4,
+                DataType::U24 => 6,
                 DataType::U32 => 8,
+                DataType::U40 => 10,
+                DataType::U48 | DataType::TimeOfDay | DataType::TimeDifference => 12,
+                DataType::U56 => 14,
                 DataType::U64 => 16,
                 _ => 0,
             };
@@ -619,7 +603,7 @@ mod tests {
     }
 
     #[test]
-    fn unsupported_types_are_reported() {
+    fn odd_integer_types_are_supported() {
         let r = parse(&doc(r#"
 <attr name="Dictionary" type="dict" id="3">
   <entry><key type="numeric" value="8192" /><val type="numeric" value="0" /></entry>
@@ -631,13 +615,15 @@ mod tests {
     <entry><key type="string" value="values" /><val type="list" id="10">
       <item type="dict" id="11">
         <entry><key type="string" value="name" /><val type="string" value="X" /></entry>
-        <entry><key type="string" value="type" /><val type="numeric" value="22" /></entry>
+        <entry><key type="string" value="type" /><val type="numeric" value="16" /></entry>
         <entry><key type="string" value="access" /><val type="string" value="rw" /></entry>
       </item>
     </val></entry>
   </val></entry>
 </attr>"#));
-        let msg = format!("{:#}", r.unwrap_err());
-        assert!(msg.contains("UNSIGNED24"), "{msg}");
+        let import = r.unwrap();
+        let sub = &import.od.objects[&0x2000].subs[0];
+        assert_eq!(sub.data_type, DataType::I24);
+        assert_eq!(sub.default, "0");
     }
 }
