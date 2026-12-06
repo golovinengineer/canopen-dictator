@@ -427,13 +427,21 @@ pub(crate) fn from_node(node: &Py) -> Result<Import> {
                 .unwrap_or("")
                 .to_string()
         };
-        let mut check_buffer_size = |p: Option<&Py>, what: &str| {
-            if let Some(b) = p.and_then(|p| p.get_str("buffer_size"))
-                && b.truthy()
-            {
-                warnings.push(format!(
-                    "{what}: buffer_size {b:?} ignored (per-entry string sizes are not supported yet)"
-                ));
+        // objdictedit's per-entry string size: digits, as text.
+        let mut buffer_size = |p: Option<&Py>, t: DataType, what: &str| -> u32 {
+            let b = p
+                .and_then(|p| p.get_str("buffer_size"))
+                .filter(|b| b.truthy());
+            let size = b.and_then(Py::as_str).and_then(|b| b.parse().ok());
+            match (b, size) {
+                (_, Some(n)) if matches!(t, DataType::VisibleString | DataType::OctetString) => n,
+                (Some(b), _) => {
+                    warnings.push(format!(
+                        "{what}: buffer_size {b:?} ignored (needs digits, on a VISIBLE_STRING or OCTET_STRING)"
+                    ));
+                    0
+                }
+                (None, _) => 0,
             }
         };
 
@@ -480,7 +488,8 @@ pub(crate) fn from_node(node: &Py) -> Result<Import> {
                     let p = index_params.and_then(|p| p.get(&Py::Int(s.sub as i128)));
                     s.save = flag(p, "save");
                     s.description = comment(p);
-                    check_buffer_size(p, &format!("{ctx} sub 0x{:02X}", s.sub));
+                    s.string_length_min =
+                        buffer_size(p, s.data_type, &format!("{ctx} sub 0x{:02X}", s.sub));
                 }
                 // objdictedit has no field for it; Dictator's export puts it here.
                 obj.description = comment(index_params);
@@ -494,7 +503,8 @@ pub(crate) fn from_node(node: &Py) -> Result<Import> {
                 obj.subs[0].name = name.clone();
                 obj.subs[0].save = flag(index_params, "save");
                 obj.description = comment(index_params);
-                check_buffer_size(index_params, &ctx);
+                obj.subs[0].string_length_min =
+                    buffer_size(index_params, obj.subs[0].data_type, &ctx);
                 obj
             }
             _ => bail!(

@@ -17,7 +17,7 @@ UNS32 ExampleDevice_Demo_unsigned32 = 0x12345678;		/* Mapped at index 0x2007, su
 UNS64 ExampleDevice_Demo_unsigned64 = 0x123456789ABCDEF;		/* Mapped at index 0x2008, subindex 0x00 */
 REAL32 ExampleDevice_Demo_real32 = 0x1;		/* Mapped at index 0x2009, subindex 0x00 */
 REAL64 ExampleDevice_Demo_real64 = -2.250000;		/* Mapped at index 0x200A, subindex 0x00 */
-char ExampleDevice_Demo_visible_string[10] = "hello";		/* Mapped at index 0x200B, subindex 0x00 */
+char ExampleDevice_Demo_visible_string[16] = "hello";		/* Mapped at index 0x200B, subindex 0x00 */
 char ExampleDevice_Demo_octet_string[11] = "01 02 03 04";		/* Mapped at index 0x200C, subindex 0x00 */
 const CONSTSTORE UNS16 ExampleDevice_Demo_constant = 0x102;		/* Mapped at index 0x200F, subindex 0x00 */
 UNS32 ExampleDevice_Demo_write_only = 0x0;		/* Mapped at index 0x2010, subindex 0x00 */
@@ -36,7 +36,7 @@ INTEGER32 ExampleDevice_Demo_record_Position = 0x0;		/* Mapped at index 0x2101, 
 REAL32 ExampleDevice_Demo_record_Gain = 0.500000;		/* Mapped at index 0x2101, subindex 0x03 */
 UNS8 ExampleDevice_Demo_record_Compatibility_Entry = 0x0;		/* Mapped at index 0x2101, subindex 0x04 */
 UNS8 ExampleDevice_Demo_record_Enable = 0x1;		/* Mapped at index 0x2101, subindex 0x05 */
-char ExampleDevice_Demo_record_Label[10] = "axis";		/* Mapped at index 0x2101, subindex 0x06 */
+char ExampleDevice_Demo_record_Label[12] = "axis";		/* Mapped at index 0x2101, subindex 0x06 */
 REAL32 ExampleDevice_Demo_parameters_Ratio = 0x0;		/* Mapped at index 0x2102, subindex 0x01 */
 UNS16 ExampleDevice_Demo_parameters_Timeout = 0x1F4;		/* Mapped at index 0x2102, subindex 0x02 */
 UNS8 ExampleDevice_Demo_parameters_Mode = 0x2;		/* Mapped at index 0x2102, subindex 0x03 */
@@ -810,7 +810,7 @@ $$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
 /* index 0x200B :   Mapped variable Demo visible string */
                     const CONSTSTORE subindex ExampleDevice_Index200B[] = 
                      {
-                       { RW, visible_string, 10, .pObject=&ExampleDevice_Demo_visible_string }
+                       { RW, visible_string, 16, .pObject=&ExampleDevice_Demo_visible_string }
                      };
 
 /* index 0x200C :   Mapped variable Demo octet string */
@@ -878,7 +878,7 @@ $$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
                        { RW, real32, sizeof (REAL32), .pObject=&ExampleDevice_Demo_record_Gain },
                        { RW, uint8, sizeof (UNS8), .pObject=&ExampleDevice_Demo_record_Compatibility_Entry },
                        { RW, boolean, sizeof (UNS8), .pObject=&ExampleDevice_Demo_record_Enable },
-                       { RW, visible_string, 10, .pObject=&ExampleDevice_Demo_record_Label }
+                       { RW, visible_string, 12, .pObject=&ExampleDevice_Demo_record_Label }
                      };
 
 /* index 0x2102 :   Mapped variable Demo parameters */

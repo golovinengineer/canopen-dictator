@@ -21,10 +21,13 @@
 //!   as the `#define` does, not `valueRange_N`, which isn't defined;
 //! - the REAL default of such an entry stays a real (gen_cfile: `0x1` for 1.5);
 //! - a limit at the type's own bound gets no comparison (it can't fail, and
-//!   would trip `-Wtype-limits`); an unsigned type's 0 keeps gen_cfile's comment.
+//!   would trip `-Wtype-limits`); an unsigned type's 0 keeps gen_cfile's comment;
+//! - co_stack: `buffer_size` (the project's CO_stringLengthMin) shorter than
+//!   the value still holds the value, and sizes elements of string arrays (the
+//!   Python generator only sizes their table entries).
 //!
-// TODO: per-entry `buffer_size` for strings; pointer variables (pointers_dict).
-// TODO: DOMAIN "not initialized" checks.
+//! Pointer variables (`pointers_dict`) are not generated: only Beremiz passes
+//! them, and nothing in a project sets them.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -145,7 +148,11 @@ fn str_len(v: &Value) -> usize {
 }
 
 /// `GetValidTypeInfos`.
-fn type_info(t: DataType, items: &[&Value], default_string_size: usize) -> Result<TypeInfo> {
+fn type_info(
+    t: DataType,
+    items: &[(&Value, usize)],
+    default_string_size: usize,
+) -> Result<TypeInfo> {
     let plain = |c: &str, od: &str| TypeInfo {
         c: c.into(),
         size: None,
@@ -176,14 +183,21 @@ fn type_info(t: DataType, items: &[&Value], default_string_size: usize) -> Resul
             size: Some(
                 items
                     .iter()
-                    .map(|v| str_len(v))
-                    .fold(default_string_size, usize::max),
+                    .map(|(v, room)| {
+                        str_len(v).max(if *room > 0 {
+                            *room
+                        } else {
+                            default_string_size
+                        })
+                    })
+                    .max()
+                    .unwrap_or(default_string_size),
             ),
             od: "visible_string".into(),
         },
         DataType::Domain => TypeInfo {
             c: "UNS8".into(),
-            size: Some(items.iter().map(|v| str_len(v)).max().unwrap_or(0)),
+            size: Some(items.iter().map(|(v, _)| str_len(v)).max().unwrap_or(0)),
             od: "domain".into(),
         },
         DataType::UnicodeString | DataType::TimeOfDay | DataType::TimeDifference => {
@@ -257,8 +271,12 @@ struct Gen<'a> {
 }
 
 impl Gen<'_> {
-    fn type_info(&self, sub: &CfSub, items: &[&Value]) -> Result<TypeInfo> {
-        let mut ti = type_info(sub.data_type, items, self.node.default_string_size)?;
+    fn type_info(&self, sub: &CfSub, subs: &[&CfSub]) -> Result<TypeInfo> {
+        let items: Vec<_> = subs
+            .iter()
+            .map(|s| (&s.value, if self.upstream { 0 } else { s.string_size }))
+            .collect();
+        let mut ti = type_info(sub.data_type, &items, self.node.default_string_size)?;
         if self.upstream && ti.od == "visible_string" {
             ti.c = "UNS8".into();
         }
@@ -291,11 +309,27 @@ impl Gen<'_> {
         } else {
             let _ = writeln!(s, "\n/* index 0x{index:04X} :   {}. */", ascii(&e.name));
         }
-        let values: Vec<&Value> = e.subs.iter().map(|s| &s.value).collect();
+        let subs: Vec<&CfSub> = e.subs.iter().collect();
         let sub0 = &e.subs[0];
+        // gen_cfile's "Domain variable not initialized": an empty mapped DOMAIN
+        // would be a zero-length array (VAR, or element of an identical ARRAY).
+        let elements = if identical { &e.subs[1..] } else { &e.subs[..] };
+        if variable
+            && (identical || !e.is_list)
+            && elements
+                .iter()
+                .any(|s| s.data_type == DataType::Domain && str_len(&s.value) == 0)
+        {
+            bail!(
+                "object 0x{index:04X} {:?}: a mapped DOMAIN needs a default value, CanFestival \
+                 sizes it by that. Give it one, or disable the object (untick Enabled, or \
+                 `disabled = true` in the project file).",
+                e.name
+            );
+        }
 
         if !e.is_list {
-            let ti = self.type_info(sub0, &[&sub0.value])?;
+            let ti = self.type_info(sub0, &[sub0])?;
             let ty = typed(&ti.c, self.access(sub0));
             let suffix = ti.size.map(|n| format!("[{n}]")).unwrap_or_default();
             let (value, comment) = compute_value(&ti.od, &sub0.value);
@@ -333,7 +367,7 @@ impl Gen<'_> {
                         e.name
                     );
                 };
-                let ti = self.type_info(sub1, &values[1..])?;
+                let ti = self.type_info(sub1, &subs[1..])?;
                 let ty = typed(&ti.c, self.access(sub1));
                 let is_const = self.access(sub1) == "CONST";
                 let (suffix, type_suffix) = match ti.size {
@@ -395,7 +429,7 @@ impl Gen<'_> {
                 // CanFestival "array": one variable per sub-entry.
                 let parent = undigit(format_name(&e.name));
                 for (i, sub) in e.subs.iter().enumerate().skip(1) {
-                    let ti = self.type_info(sub, &[&sub.value])?;
+                    let ti = self.type_info(sub, &[sub])?;
                     let ty = typed(&ti.c, self.access(sub));
                     let suffix = ti.size.map(|n| format!("[{n}]")).unwrap_or_default();
                     let (value, comment) = compute_value(&ti.od, &sub.value);
@@ -454,11 +488,7 @@ impl Gen<'_> {
         );
         for (i, sub) in e.subs.iter().enumerate() {
             let sep = if i + 1 < e.subs.len() { "," } else { "" };
-            let mut ti = if identical {
-                self.type_info(sub, &values[1..])?
-            } else {
-                self.type_info(sub, &[&sub.value])?
-            };
+            let mut ti = self.type_info(sub, &[sub])?;
             let name = if i == 0 {
                 if index == 0x1003 {
                     ti = TypeInfo {
@@ -486,9 +516,7 @@ impl Gen<'_> {
                 format!("obj{index:04X}_{}", format_name(&sub.name))
             };
             let sizeof = match ti.od.as_str() {
-                "visible_string" => str_len(&sub.value)
-                    .max(self.node.default_string_size)
-                    .to_string(),
+                "visible_string" => ti.size.unwrap().to_string(),
                 "domain" => str_len(&sub.value).to_string(),
                 _ => format!("sizeof ({})", ti.c),
             };

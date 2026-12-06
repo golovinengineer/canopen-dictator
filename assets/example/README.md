@@ -74,7 +74,9 @@ objdictedit: node name `ExampleDevice`, callbacks on 0x2000, 0x2006, 0x2101,
 0x2102, 0x6200, save flags on 0x2012 and 0x2102 subs 1-3, and every limit
 (0x2001, 0x2006, 0x2009, 0x2101 sub 2, 0x2102 subs 1 and 3) as a user
 value-range type, 0xA0-0xA5. Upstream's gen_cfile fails on the two REAL32
-ones, so its C reference leaves them out. Left out there:
+ones, so its C reference leaves them out. The co_stack chain also sets
+`buffer_size` where the project has `CO_stringLengthMin` (0x200B and
+0x2101 sub 6); upstream has no such setting. Left out there:
 0x200D (CanFestival has no UNICODE_STRING) and 0x200E (gen_cfile refuses a
 mapped DOMAIN without an initial value). The octet string 0x200C is set back
 to `01 02 03 04` because CanFestival's EDS parser reads CANopenEditor's

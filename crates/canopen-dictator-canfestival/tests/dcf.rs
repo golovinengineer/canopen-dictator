@@ -29,6 +29,10 @@ fn imported_dcf_generates_the_reference_c() {
     let mut import = dcf::load(&common::asset("example.dcf")).unwrap();
     // Upstream GenerateDCFContent drops this index-level parameter.
     import.od.objects.get_mut(&0x2102).unwrap().callback = true;
+    // Upstream DCF has no per-entry buffer_size.
+    for (index, sub, size) in [(0x200B, 0, 16), (0x2101, 6, 12)] {
+        import.od.objects.get_mut(&index).unwrap().subs[sub].string_length_min = size;
+    }
     let (c, h) = gen_c::generate(&import.od, "ObjDict.h").unwrap();
     let reference_h = common::read_asset("ObjDict.h").replace(
         "extern const CONSTSTORE UNS16 ExampleDevice_Demo_constant;",

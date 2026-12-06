@@ -36,6 +36,10 @@ for index in (0x200D, 0x200E):
 for index in (0x2000, 0x2006, 0x2101, 0x2102, 0x6200):
     n.SetParamsEntry(index, callback=True)
 n.SetParamsEntry(0x2012, save=True)
+# CO_stringLengthMin of the project as per-entry buffer sizes (objdictedit
+# keeps them as digit strings).
+n.SetParamsEntry(0x200B, buffer_size="16")
+n.SetParamsEntry(0x2101, 6, buffer_size="12")
 for sub in (1, 2, 3):
     n.SetParamsEntry(0x2102, sub, save=True)
 # The example's limits as user value-range types (objdictedit: Add User
