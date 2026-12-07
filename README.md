@@ -418,7 +418,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: golovinengineer/canopen-dictator@v0.6.0
+      - uses: golovinengineer/canopen-dictator@v0.7.0
       - run: dictator check device.objdict --strict
       - run: |
           dictator export device.objdict \
@@ -437,7 +437,7 @@ after it. GitLab CI, `.gitlab-ci.yml`:
 object-dictionary:
   image: rust:latest
   variables:
-    DICTATOR_VERSION: "0.6.0"
+    DICTATOR_VERSION: "0.7.0"
     CARGO_HOME: $CI_PROJECT_DIR/.cargo
   cache:
     key: dictator-$DICTATOR_VERSION
@@ -507,7 +507,7 @@ CMake's `DOCS` and `README` add a target that runs this export (see
 runs it when given `project` and `docs` (and `readme`):
 
 ```yaml
-      - uses: golovinengineer/canopen-dictator@v0.6.0
+      - uses: golovinengineer/canopen-dictator@v0.7.0
         with:
           project: device.objdict
           docs: docs/device.md
@@ -691,7 +691,7 @@ TUI, open the export popup with `x` and press `a` for the same action. After Sav
 
 ## Status
 
-Dictator is at 0.2, and the main workflow works: import, edit, save and
+The main workflow works: import, edit, save and
 export in both front ends. The golden tests check each importer and exporter
 against files made by the original tools. Planned next:
 
