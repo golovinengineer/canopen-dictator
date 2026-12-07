@@ -31,3 +31,5 @@ pub mod ds301;
 pub mod gen_c;
 pub mod node;
 pub mod od;
+#[rustfmt::skip]
+mod profiles;

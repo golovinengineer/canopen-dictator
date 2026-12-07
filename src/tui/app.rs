@@ -475,10 +475,10 @@ impl App {
     }
 
     fn setting_field(f: SettingField) -> Field {
-        let kind = if f.key == "node_type" {
-            FieldKind::Choice(vec!["slave", "master"])
-        } else {
-            FieldKind::Text
+        let kind = match f.key {
+            "node_type" => FieldKind::Choice(vec!["slave", "master"]),
+            "profile" => FieldKind::Choice([&[""], &CF_PROFILES[..]].concat()),
+            _ => FieldKind::Text,
         };
         Field {
             key: f.key,
@@ -562,6 +562,10 @@ impl App {
                     .into_iter()
                     .map(Self::setting_field),
             )
+            .chain([
+                flag("ds302", "DS-302 objects", self.ed.od.canfestival.ds302)
+                    .hint("0x1F20-0x1F55 as CanFestival's DS-302 table defines them"),
+            ])
             .collect();
         (fields, [device_end, features_end, export_end])
     }

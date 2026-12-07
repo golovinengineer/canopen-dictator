@@ -141,12 +141,14 @@ fn sub_fields(s: &SubObject, with_sub: bool, with_name: bool) -> Vec<(&'static s
 pub fn to_toml(od: &ObjectDictionary) -> String {
     let mut o = String::new();
     let d = &od.device;
-    // Format 3 added srdo; format 2 added the boot-up flags and obj_flags.
+    // Format 3 added srdo, profile and ds302; format 2 added the boot-up flags and obj_flags.
     // Files without newer keys stay readable by older builds.
-    let format = if od
-        .objects
-        .values()
-        .any(|o| o.subs.iter().any(|s| s.srdo != Srdo::No))
+    let format = if !od.canfestival.profile.is_empty()
+        || od.canfestival.ds302
+        || od
+            .objects
+            .values()
+            .any(|o| o.subs.iter().any(|s| s.srdo != Srdo::No))
     {
         3
     } else if d.boot_up_master || d.boot_up_slave || od.objects.values().any(|o| o.obj_flags != 0) {
@@ -192,6 +194,12 @@ pub fn to_toml(od: &ObjectDictionary) -> String {
     let _ = writeln!(o, "node_id = {}", c.node_id);
     let _ = writeln!(o, "node_type = {}", quote(c.node_type.short()));
     let _ = writeln!(o, "default_string_size = {}", c.default_string_size);
+    if !c.profile.is_empty() {
+        let _ = writeln!(o, "profile = {}", quote(&c.profile));
+    }
+    if c.ds302 {
+        let _ = writeln!(o, "ds302 = true");
+    }
 
     let e = &od.export;
     if e.stack.is_some()
@@ -400,6 +408,13 @@ pub fn from_toml(text: &str) -> Result<ObjectDictionary> {
         .get("canfestival")
         .and_then(Value::as_table)
         .unwrap_or(&empty);
+    let profile = get_str(c, "profile");
+    if !profile.is_empty() && !CF_PROFILES.contains(&profile.as_str()) {
+        bail!(
+            "unknown CanFestival profile {profile:?} (supported: {})",
+            CF_PROFILES.join(", ")
+        );
+    }
     od.canfestival = CfSettings {
         node_name: get_str(c, "node_name"),
         node_id: get_int(c, "node_id").unwrap_or(0) as u8,
@@ -408,6 +423,8 @@ pub fn from_toml(text: &str) -> Result<ObjectDictionary> {
             _ => NodeType::Slave,
         },
         default_string_size: get_int(c, "default_string_size").unwrap_or(10) as u32,
+        profile,
+        ds302: get_bool(c, "ds302"),
     };
 
     let e = root

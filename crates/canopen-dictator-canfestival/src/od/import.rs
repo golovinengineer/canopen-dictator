@@ -9,6 +9,7 @@ use std::time::SystemTime;
 
 use anyhow::{Context, Result, anyhow, bail};
 
+use super::export::table_py;
 use super::pickle::{Py, parse_pickle};
 use crate::ds301::{self, OD_IDENTICAL_INDEXES, OD_IDENTICAL_SUBINDEXES, OD_MULTIPLE_SUBINDEXES};
 use canopen_dictator_core::model::*;
@@ -33,7 +34,7 @@ pub fn load(path: &Path) -> Result<Import> {
 // --------------------------------------------------------- mapping tables
 
 /// One sub-entry description of a mapping (`values` item in node.py).
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 struct SubDef {
     name: String,
     ty: i128,
@@ -43,7 +44,7 @@ struct SubDef {
 }
 
 /// One entry of a user/profile mapping dictionary.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 struct EntryDef {
     name: String,
     structure: u8,
@@ -298,7 +299,7 @@ impl Lookups {
             return Ok((name, e.structure, e.need));
         }
         let table = ds301::find(index).ok_or_else(|| {
-            anyhow!("object 0x{index:04X}: no definition in the file or in the DS-301 table")
+            anyhow!("object 0x{index:04X}: no definition in the file or in CanFestival's tables")
         })?;
         Ok((
             ds301::entry_name(table, index),
@@ -336,7 +337,7 @@ impl Lookups {
                 limits: None,
             });
         }
-        bail!("{ctx}: no definition in the file or in the DS-301 table")
+        bail!("{ctx}: no definition in the file or in CanFestival's tables")
     }
 }
 
@@ -412,6 +413,36 @@ pub(crate) fn from_node(node: &Py) -> Result<Import> {
         }
     }
     entries.sort_by_key(|(i, _)| *i);
+
+    // A profile is kept if Dictator's table describes the node's objects the
+    // same; otherwise they keep the definitions read here, as objects of
+    // their own.
+    let same = |mapping: &Mapping, table| -> Result<bool> {
+        let table = parse_mapping(Some(&table_py(table)), "table")?;
+        let entry = |m: &Mapping, i| find_index(i, m).map(|base| (base, m[&base].clone()));
+        Ok(entries
+            .iter()
+            .all(|(i, _)| entry(mapping, *i) == entry(&table, *i)))
+    };
+    let [profile, ds302, _] = &lookups.mappings;
+    let name = text("ProfileName");
+    if !matches!(name.as_str(), "" | "DS-301" | "None") {
+        if CF_PROFILES.contains(&name.as_str()) && same(profile, ds301::profile(&name))? {
+            od.canfestival.profile = name;
+        } else {
+            warnings.push(format!(
+                "profile {name} is not one Dictator has, or differs from it: not kept, its objects stay as the file defines them"
+            ));
+        }
+    }
+    if !ds302.is_empty() {
+        od.canfestival.ds302 = same(ds302, ds301::ds302(true))?;
+        if !od.canfestival.ds302 {
+            warnings.push(
+                "the file's DS-302 differs from Dictator's: not kept, its objects stay as the file defines them".into(),
+            );
+        }
+    }
 
     for (index, value) in entries {
         let ctx = format!("object 0x{index:04X}");

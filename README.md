@@ -653,6 +653,10 @@ sub = [
   format 2, which Dictator 0.5 refuses rather than dropping them.
 - `node_name` prefixes the generated C names (`<name>_Data`, …), so the C
   export needs it to be a C identifier.
+- `[canfestival] profile` (`DS-401`, `DS-402`, `DS-404`, `DS-406`, `DS-408`,
+  `DS-410`, `DS-418` or `DS-419`) and `ds302 = true` make CanFestival's own
+  tables define the objects of that device profile and of DS-302. They are
+  written only when set, and make the file format 3.
 - `[export] stack` is what `c` is generated for: `co_stack`, `canfestival`
   (current upstream CanFestival) or `canopennode`. The other `[export]` keys
   are the stored output paths: `c`, `od`, `dcf` (CanFestival), `eds`,
@@ -672,7 +676,8 @@ The C generator is a port of CanFestival's `objdictgen`, and it keeps that
 tool's naming rules. Two things can be surprising:
 
 - Objects in CanFestival's DS-301 table (0x1000–0x1BFF) take their C names,
-  types and access from that table, not from your project.
+  types and access from that table, not from your project. So do the objects
+  of a device profile or DS-302, if you turn those on in the settings.
 - Sub 0 of an array is the highest subindex present, not the default you
   set.
 

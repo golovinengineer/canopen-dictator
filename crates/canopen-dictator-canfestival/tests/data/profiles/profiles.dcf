@@ -1,0 +1,382 @@
+[FileInfo]
+FileName=profiles.dcf
+FileVersion=1
+FileRevision=1
+EDSVersion=4.0
+Description=
+CreationTime=09:15AM
+CreationDate=12-07-2026
+CreatedBy=CANFestival
+ModificationTime=09:15AM
+ModificationDate=12-07-2026
+ModifiedBy=CANFestival
+
+[DeviceInfo]
+VendorName=CANFestival
+VendorNumber=0x00000000
+ProductName=ExampleDevice
+ProductNumber=0x00000000
+RevisionNumber=0x00000000
+BaudRate_10=1
+BaudRate_20=1
+BaudRate_50=1
+BaudRate_125=1
+BaudRate_250=1
+BaudRate_500=1
+BaudRate_800=1
+BaudRate_1000=1
+SimpleBootUpMaster=1
+SimpleBootUpSlave=0
+Granularity=8
+DynamicChannelsSupported=0
+CompactPDO=0
+GroupMessaging=0
+NrOfRXPDO=0
+NrOfTXPDO=0
+LSS_Supported=0
+
+[DummyUsage]
+Dummy0001=0
+Dummy0002=1
+Dummy0003=1
+Dummy0004=1
+Dummy0005=1
+Dummy0006=1
+Dummy0007=1
+
+[Comments]
+Lines=0
+
+[MandatoryObjects]
+SupportedObjects=3
+1=0x1000
+2=0x1001
+3=0x1018
+
+[1000]
+ParameterName=Device Type
+ObjectType=0x7
+DataType=0x0007
+AccessType=ro
+DefaultValue=197009
+PDOMapping=0
+
+[1001]
+ParameterName=Error Register
+ObjectType=0x7
+DataType=0x0005
+AccessType=ro
+DefaultValue=0
+PDOMapping=1
+
+[1018]
+ParameterName=Identity
+ObjectType=0x9
+SubNumber=5
+
+[1018sub0]
+ParameterName=Number of Entries
+ObjectType=0x7
+DataType=0x0005
+AccessType=ro
+DefaultValue=4
+PDOMapping=0
+
+[1018sub1]
+ParameterName=Vendor ID
+ObjectType=0x7
+DataType=0x0007
+AccessType=ro
+DefaultValue=0
+PDOMapping=0
+
+[1018sub2]
+ParameterName=Product Code
+ObjectType=0x7
+DataType=0x0007
+AccessType=ro
+DefaultValue=0
+PDOMapping=0
+
+[1018sub3]
+ParameterName=Revision Number
+ObjectType=0x7
+DataType=0x0007
+AccessType=ro
+DefaultValue=0
+PDOMapping=0
+
+[1018sub4]
+ParameterName=Serial Number
+ObjectType=0x7
+DataType=0x0007
+AccessType=ro
+DefaultValue=0
+PDOMapping=0
+
+[OptionalObjects]
+SupportedObjects=10
+1=0x1017
+2=0x1F22
+3=0x1F52
+4=0x6000
+5=0x6020
+6=0x6021
+7=0x6200
+8=0x6422
+9=0x6423
+10=0x6442
+
+[1017]
+ParameterName=Producer Heartbeat Time
+ObjectType=0x7
+DataType=0x0006
+AccessType=rw
+DefaultValue=0
+PDOMapping=0
+
+[1F22]
+ParameterName=Concise DCF
+ObjectType=0x8
+SubNumber=3
+
+[1F22sub0]
+ParameterName=Number of Entries
+ObjectType=0x7
+DataType=0x0005
+AccessType=ro
+DefaultValue=2
+PDOMapping=0
+
+[1F22sub1]
+ParameterName=Concise DCF for Node 1
+ObjectType=0x7
+DataType=0x000F
+AccessType=rw
+DefaultValue=xy
+PDOMapping=0
+
+[1F22sub2]
+ParameterName=Concise DCF for Node 2
+ObjectType=0x7
+DataType=0x000F
+AccessType=rw
+DefaultValue=xyz
+PDOMapping=0
+
+[1F52]
+ParameterName=Verify Application Software
+ObjectType=0x9
+SubNumber=3
+
+[1F52sub0]
+ParameterName=Number of Entries
+ObjectType=0x7
+DataType=0x0005
+AccessType=ro
+DefaultValue=2
+PDOMapping=0
+
+[1F52sub1]
+ParameterName=Application software date
+ObjectType=0x7
+DataType=0x0007
+AccessType=rw
+DefaultValue=5
+PDOMapping=0
+
+[1F52sub2]
+ParameterName=Application sofware time
+ObjectType=0x7
+DataType=0x0007
+AccessType=rw
+DefaultValue=6
+PDOMapping=0
+
+[6000]
+ParameterName=Read Inputs 8 Bit
+ObjectType=0x8
+SubNumber=3
+
+[6000sub0]
+ParameterName=Number of Input 8 bit
+ObjectType=0x7
+DataType=0x0005
+AccessType=ro
+DefaultValue=2
+PDOMapping=0
+
+[6000sub1]
+ParameterName=Read Inputs 0x1 to 0x8
+ObjectType=0x7
+DataType=0x0005
+AccessType=ro
+DefaultValue=1
+PDOMapping=1
+
+[6000sub2]
+ParameterName=Read Inputs 0x9 to 0x10
+ObjectType=0x7
+DataType=0x0005
+AccessType=ro
+DefaultValue=2
+PDOMapping=1
+
+[6020]
+ParameterName=Read Input Bit 0x1 to 0x80
+ObjectType=0x8
+SubNumber=4
+
+[6020sub0]
+ParameterName=Number of Input 1 bit
+ObjectType=0x7
+DataType=0x0005
+AccessType=ro
+DefaultValue=3
+PDOMapping=0
+
+[6020sub1]
+ParameterName=Read Single Input 0x1
+ObjectType=0x7
+DataType=0x0001
+AccessType=rw
+DefaultValue=1
+PDOMapping=1
+
+[6020sub2]
+ParameterName=Read Single Input 0x2
+ObjectType=0x7
+DataType=0x0001
+AccessType=rw
+DefaultValue=0
+PDOMapping=1
+
+[6020sub3]
+ParameterName=Read Single Input 0x3
+ObjectType=0x7
+DataType=0x0001
+AccessType=rw
+DefaultValue=1
+PDOMapping=1
+
+[6021]
+ParameterName=Read Input Bit 0x81 to 0x100
+ObjectType=0x8
+SubNumber=2
+
+[6021sub0]
+ParameterName=Number of Input 1 bit
+ObjectType=0x7
+DataType=0x0005
+AccessType=ro
+DefaultValue=1
+PDOMapping=0
+
+[6021sub1]
+ParameterName=Read Single Input 0x81
+ObjectType=0x7
+DataType=0x0001
+AccessType=rw
+DefaultValue=0
+PDOMapping=1
+
+[6200]
+ParameterName=Write Outputs 8 Bit
+ObjectType=0x8
+SubNumber=3
+
+[6200sub0]
+ParameterName=Number of Output 8 Bit
+ObjectType=0x7
+DataType=0x0005
+AccessType=ro
+DefaultValue=2
+PDOMapping=0
+
+[6200sub1]
+ParameterName=Write Outputs 0x1 to 0x8
+ObjectType=0x7
+DataType=0x0005
+AccessType=rw
+DefaultValue=3
+PDOMapping=1
+
+[6200sub2]
+ParameterName=Write Outputs 0x9 to 0x10
+ObjectType=0x7
+DataType=0x0005
+AccessType=rw
+DefaultValue=4
+PDOMapping=1
+
+[6422]
+ParameterName=Analogue Input Interrupt Source
+ObjectType=0x8
+SubNumber=2
+
+[6422sub0]
+ParameterName=Number of Interrupt Source Bank
+ObjectType=0x7
+DataType=0x0005
+AccessType=ro
+DefaultValue=1
+PDOMapping=0
+
+[6422sub1]
+ParameterName=Interrupt Source Bank 0x1
+ObjectType=0x7
+DataType=0x0007
+AccessType=ro
+DefaultValue=7
+PDOMapping=1
+
+[6423]
+ParameterName=Analogue Input Global Interrupt Enable
+ObjectType=0x7
+DataType=0x0001
+AccessType=rw
+DefaultValue=1
+PDOMapping=1
+
+[6442]
+ParameterName=Analogue Output Scaling Float
+ObjectType=0x8
+SubNumber=3
+
+[6442sub0]
+ParameterName=Number of Analogue Outputs
+ObjectType=0x7
+DataType=0x0005
+AccessType=ro
+DefaultValue=2
+PDOMapping=0
+
+[6442sub1]
+ParameterName=Analogue Output 1
+ObjectType=0x7
+DataType=0x0008
+AccessType=rw
+DefaultValue=1.5
+PDOMapping=1
+
+[6442sub2]
+ParameterName=Analogue Output 2
+ObjectType=0x7
+DataType=0x0008
+AccessType=rw
+DefaultValue=-2.0
+PDOMapping=1
+
+[ManufacturerObjects]
+SupportedObjects=0
+
+[CanFestivalNode]
+NodeName=ExampleDevice
+NodeType=master
+NodeID=0x00
+Description=
+ProfileName=DS-401
+DefaultStringSize=10
+
+[CanFestivalDS302]
+Enabled=1

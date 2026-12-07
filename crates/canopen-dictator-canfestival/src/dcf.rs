@@ -26,7 +26,9 @@ use serde_json::{Map, Value};
 
 use crate::ds301;
 use crate::node::range_capable;
-use crate::od::export::{mapping_entry, sub_def, sub_def_type, table_default, type_default};
+use crate::od::export::{
+    mapping_entry, sub_def, sub_def_type, table_default, table_py, type_default,
+};
 use crate::od::import::{Lookups, eval_base_formula, format_value, from_node};
 use crate::od::{self, Py};
 use canopen_dictator_core::eds::{Section, creation_time, num, sections};
@@ -187,6 +189,9 @@ pub fn generate(od: &ObjectDictionary, file_name: &str) -> Result<String> {
             .map(|(k, v)| (Py::Str(format!("0x{:04X}", index_of(k))), v.clone()));
         let mapping = json(&Py::Dict(keyed.collect()));
         write!(out, "\n[CanFestivalUserMapping]\nUserMapping={mapping}\n")?;
+    }
+    if od.canfestival.ds302 {
+        out += "\n[CanFestivalDS302]\nEnabled=1\n";
     }
     Ok(out)
 }
@@ -484,6 +489,38 @@ pub fn parse(text: &str) -> Result<od::Import> {
         };
         dictionary.push((key, value));
     }
+    // A table the file's own sections contradict (another kind, type or an
+    // extra subindex) is left out, so that the objects stay as they are there.
+    let fits = |table: &'static [ds301::EntryInfo]| {
+        mapping.iter().all(|(&index, def)| {
+            let Some(e) = ds301::find_in(table, index) else {
+                return true;
+            };
+            let Some(Py::List(subs)) = def.get_str("values") else {
+                return false;
+            };
+            let list = e.structure & ds301::OD_MULTIPLE_SUBINDEXES != 0;
+            let filler = Py::Str("Compatibility Entry".into());
+            def.get_str("struct") == Some(&Py::Int(if list { 3 } else { 1 }))
+                && subs.iter().zip(0..).all(|(s, sub)| {
+                    ds301::sub_info(e, sub).is_some_and(|i| {
+                        s.get_str("type") == Some(&Py::Int(i.ty.into()))
+                            || s.get_str("name") == Some(&filler)
+                    })
+                })
+        })
+    };
+    let mut profile = ds301::profile(get("canfestivalnode", "profilename"));
+    if !fits(profile) {
+        profile = &[]; // from_node warns
+    }
+    let mut ds302 = ds301::ds302(get("canfestivalds302", "enabled") == "1");
+    if !fits(ds302) {
+        ds302 = &[];
+        warnings.push(
+            "the file's DS-302 objects differ from Dictator's table: DS-302 not kept, they stay as the file defines them".into(),
+        );
+    }
     if let Some(json) = all
         .get("canfestivalusermapping")
         .and_then(|s| s.get("usermapping"))
@@ -521,16 +558,6 @@ pub fn parse(text: &str) -> Result<od::Import> {
         params.entry(index).or_default().extend(fields);
     }
 
-    let profile = get("canfestivalnode", "profilename");
-    if !matches!(profile, "" | "DS-301" | "None") {
-        warnings.push(format!(
-            "profile {profile} not supported yet (#25); objects read from the file's own definitions"
-        ));
-    }
-    if get("canfestivalds302", "enabled") == "1" {
-        warnings.push("DS-302 profile not supported yet (#25)".into());
-    }
-
     let params = params
         .into_iter()
         .map(|(i, p)| (Py::Int(i.into()), Py::Dict(p)));
@@ -543,6 +570,9 @@ pub fn parse(text: &str) -> Result<od::Import> {
         ("Dictionary".to_string(), Py::Dict(dictionary)),
         ("ParamsDictionary".to_string(), Py::Dict(params.collect())),
         ("UserMapping".to_string(), Py::Dict(mapping.collect())),
+        ("ProfileName".to_string(), s("profilename")),
+        ("Profile".to_string(), table_py(profile)),
+        ("DS302".to_string(), table_py(ds302)),
     ];
     let size = get("canfestivalnode", "defaultstringsize");
     if !size.is_empty() {

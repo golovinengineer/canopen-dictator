@@ -77,6 +77,22 @@ fn od_round_trip_matches_the_original_file() {
     assert_same_node(&normalize(&od::parse_pickle(&text).unwrap()), &reference());
 }
 
+/// The same for a node with a device profile and DS-302, whose tables the
+/// `.od` holds.
+#[test]
+fn od_with_profiles_round_trips() {
+    let path = format!(
+        "{}/tests/data/profiles/profiles.od",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let original = std::fs::read_to_string(path).unwrap();
+    let text = od::generate(&od::parse(&original).unwrap().od).unwrap();
+    assert_same_node(
+        &normalize(&od::parse_pickle(&text).unwrap()),
+        &normalize(&od::parse_pickle(&original).unwrap()),
+    );
+}
+
 /// project -> `.od` gives what the old chain (XDD -> EDS -> objdictedit
 /// import -> CanFestival settings -> save) stored in `example.od`.
 #[test]

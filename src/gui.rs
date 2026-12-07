@@ -228,7 +228,7 @@ impl Gui {
         app.set_obj_flags_pdo(obj.flags_pdo);
         app.set_obj_objflags(obj.obj_flags.to_string().into());
         app.set_obj_description(obj.description.as_str().into());
-        app.set_obj_note(object_note(index).into());
+        app.set_obj_note(object_note(&ed.od.canfestival, index).into());
         self.subs
             .set_vec(obj.subs.iter().map(sub_row).collect::<Vec<_>>());
         drop(ed);
@@ -284,6 +284,7 @@ impl Gui {
         )));
         app.set_device_fields(form(ed.device_fields()));
         app.set_canfestival_fields(form(ed.canfestival_fields()));
+        app.set_ds302(ed.od.canfestival.ds302);
         app.set_export_stack(ed.od.export.stack.map_or(0, |stack| match stack {
             Stack::CoStack => 1,
             Stack::CanopenNode => 2,
@@ -452,6 +453,13 @@ impl Gui {
 
     fn settings_edited(&self, key: &str, value: &str) -> Result<()> {
         self.editor.borrow_mut().edit_setting(key, value)?;
+        if matches!(key, "profile" | "ds302")
+            && let ed = self.editor.borrow()
+            && let Some(index) = ed.selected()
+        {
+            self.app()
+                .set_obj_note(object_note(&ed.od.canfestival, index).into());
+        }
         self.refresh_dirty();
         self.status("");
         Ok(())

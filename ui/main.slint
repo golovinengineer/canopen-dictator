@@ -92,6 +92,7 @@ export global App {
     in property <[bool]> dummy-usage;
     in property <[FormField]> device-fields;
     in property <[FormField]> canfestival-fields;
+    in-out property <bool> ds302;
     in-out property <int> export-stack;
     in property <[FormField]> export-targets;
     in property <string> version;
@@ -1328,6 +1329,23 @@ export component MainWindow inherits Window {
 
                         FormRows {
                             fields: App.canfestival-fields;
+                        }
+
+                        HorizontalLayout {
+                            spacing: Ui.gap;
+                            alignment: start;
+                            Text {
+                                text: "DS-302";
+                                width: 180px;
+                                vertical-alignment: center;
+                            }
+                            CheckBox {
+                                text: "Define 0x1F20–0x1F55 as CanFestival does";
+                                checked <=> App.ds302;
+                                toggled => {
+                                    App.settings-edited("ds302", self.checked ? "true" : "false");
+                                }
+                            }
                         }
                     }
                 }

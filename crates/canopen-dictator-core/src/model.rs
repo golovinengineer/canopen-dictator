@@ -545,7 +545,17 @@ pub struct CfSettings {
     pub node_id: u8,
     pub node_type: NodeType,
     pub default_string_size: u32,
+    /// One of [`CF_PROFILES`], whose objects take their names, types and
+    /// access from CanFestival's table; empty for none.
+    pub profile: String,
+    /// The same for the DS-302 objects (0x1F20-0x1F55).
+    pub ds302: bool,
 }
+
+/// The device profiles CanFestival has tables for.
+pub const CF_PROFILES: [&str; 8] = [
+    "DS-401", "DS-402", "DS-404", "DS-406", "DS-408", "DS-410", "DS-418", "DS-419",
+];
 
 impl Default for CfSettings {
     fn default() -> Self {
@@ -554,6 +564,8 @@ impl Default for CfSettings {
             node_id: 0,
             node_type: NodeType::Slave,
             default_string_size: 10,
+            profile: String::new(),
+            ds302: false,
         }
     }
 }
