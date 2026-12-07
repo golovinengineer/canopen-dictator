@@ -147,7 +147,7 @@ pub fn change_kind(obj: &mut Object, kind: ObjectKind) {
 }
 
 /// Set the device or CanFestival setting `key` from its text. Supports
-/// `lss_slave`, `lss_master`, `boot_up_master`, `boot_up_slave` and
+/// `lss_slave`, `lss_master`, `boot_up_master`, `boot_up_slave`, `ds302` and
 /// `dummy_N` (N = 1..7).
 pub fn apply_setting(od: &mut ObjectDictionary, key: &str, value: &str) -> Result<()> {
     fn num<T: std::str::FromStr>(value: &str, what: &str) -> Result<T> {
@@ -206,6 +206,14 @@ pub fn apply_setting(od: &mut ObjectDictionary, key: &str, value: &str) -> Resul
             }
         }
         "default_string_size" => c.default_string_size = num(value, "default string size")?,
+        "profile" => {
+            let name = value.trim();
+            if !name.is_empty() && !CF_PROFILES.contains(&name) {
+                bail!("profile must be empty or one of {}", CF_PROFILES.join(", "));
+            }
+            c.profile = name.to_string();
+        }
+        "ds302" => c.ds302 = value == "true",
         key if key.starts_with("dummy_") => {
             let index: u16 = key
                 .strip_prefix("dummy_")
@@ -754,6 +762,12 @@ impl Editor {
                 "Default string size",
                 c.default_string_size.to_string(),
                 "Minimum buffer size of string objects",
+            ),
+            field(
+                "profile",
+                "Device profile",
+                c.profile.clone(),
+                "Names, types and access of its objects: DS-401, 402, 404, 406, 408, 410, 418, 419, or empty",
             ),
         ]
     }

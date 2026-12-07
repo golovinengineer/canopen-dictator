@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // Part of the Rust port of CanFestival objdictgen; see lib.rs for copyright.
 
-//! CanFestival's built-in DS-301 mapping (`MappingDictionary` in `node.py`).
+//! CanFestival's built-in DS-301 mapping (`MappingDictionary` in `node.py`),
+//! and the lookup that puts the project's device profile and DS-302 first.
 //!
-//! For indexes found here CanFestival ignores the names, types and access
-//! rights of the imported file and uses this table instead.
-//!
-// TODO: device profiles (config/*.prf, e.g. DS-401/DS-402) and DS-302.
+//! For indexes found there CanFestival ignores the names, types and access
+//! rights of the imported file and uses these tables instead.
+
+use canopen_dictator_core::model::CfSettings;
+
+use crate::profiles;
 
 /// Structure flags (`OD_*` in node.py).
 pub const OD_SUBINDEX: u8 = 1;
@@ -55,12 +58,15 @@ pub struct EntryInfo {
     pub name: &'static str,
     pub structure: u8,
     pub callback: bool,
-    /// For `OD_IDENTICAL_INDEXES`: how many consecutive indexes share this.
+    /// Mandatory in its profile.
+    pub need: bool,
+    /// For `OD_IDENTICAL_INDEXES`: how many indexes, `incr` apart, share this.
     pub nbmax: u32,
+    pub incr: u16,
     pub subs: &'static [SubInfo],
 }
 
-const fn s(name: &'static str, ty: u16, access: &'static str) -> SubInfo {
+pub(crate) const fn s(name: &'static str, ty: u16, access: &'static str) -> SubInfo {
     SubInfo {
         name,
         ty,
@@ -70,7 +76,7 @@ const fn s(name: &'static str, ty: u16, access: &'static str) -> SubInfo {
         pdo: false,
     }
 }
-const fn sn(name: &'static str, ty: u16, access: &'static str, nbmax: u32) -> SubInfo {
+pub(crate) const fn sn(name: &'static str, ty: u16, access: &'static str, nbmax: u32) -> SubInfo {
     SubInfo {
         name,
         ty,
@@ -91,7 +97,7 @@ const fn sd(name: &'static str, ty: u16, access: &'static str, default: Default)
     }
 }
 /// PDO-mappable.
-const fn sp(name: &'static str, ty: u16, access: &'static str) -> SubInfo {
+pub(crate) const fn sp(name: &'static str, ty: u16, access: &'static str) -> SubInfo {
     SubInfo {
         name,
         ty,
@@ -101,13 +107,25 @@ const fn sp(name: &'static str, ty: u16, access: &'static str) -> SubInfo {
         pdo: true,
     }
 }
-const fn e(index: u16, name: &'static str, structure: u8, subs: &'static [SubInfo]) -> EntryInfo {
+pub(crate) const fn spn(name: &'static str, ty: u16, access: &'static str, nbmax: u32) -> SubInfo {
+    let mut sub = sp(name, ty, access);
+    sub.nbmax = Some(nbmax);
+    sub
+}
+pub(crate) const fn e(
+    index: u16,
+    name: &'static str,
+    structure: u8,
+    subs: &'static [SubInfo],
+) -> EntryInfo {
     EntryInfo {
         index,
         name,
         structure,
         callback: false,
+        need: false,
         nbmax: 1,
+        incr: 1,
         subs,
     }
 }
@@ -115,8 +133,17 @@ const fn cb(mut entry: EntryInfo) -> EntryInfo {
     entry.callback = true;
     entry
 }
-const fn pluri(mut entry: EntryInfo, nbmax: u32) -> EntryInfo {
+pub(crate) const fn pluri(mut entry: EntryInfo, nbmax: u32) -> EntryInfo {
     entry.nbmax = nbmax;
+    entry
+}
+
+pub(crate) const fn step(mut entry: EntryInfo, incr: u16) -> EntryInfo {
+    entry.incr = incr;
+    entry
+}
+pub(crate) const fn need(mut entry: EntryInfo) -> EntryInfo {
+    entry.need = true;
     entry
 }
 
@@ -470,19 +497,59 @@ pub const MAPPING: &[EntryInfo] = &[
     ),
 ];
 
-/// `FindIndex`: the table entry describing `index`, if any.
-pub fn find(index: u16) -> Option<&'static EntryInfo> {
-    if let Some(entry) = MAPPING.iter().find(|m| m.index == index) {
-        return Some(entry);
+/// The table of a device profile in `CF_PROFILES`; empty for other names.
+pub(crate) fn profile(name: &str) -> &'static [EntryInfo] {
+    match name {
+        "DS-401" => profiles::DS401,
+        "DS-402" => profiles::DS402,
+        "DS-404" => profiles::DS404,
+        "DS-406" => profiles::DS406,
+        "DS-408" => profiles::DS408,
+        "DS-410" => profiles::DS410,
+        "DS-418" => profiles::DS418,
+        "DS-419" => profiles::DS419,
+        _ => &[],
     }
-    MAPPING.iter().find(|m| {
-        m.structure & OD_IDENTICAL_INDEXES != 0
-            && (m.index as u32) < index as u32
-            && (index as u32) < m.index as u32 + m.nbmax
+}
+
+/// The DS-302 table if `enabled`, else an empty one.
+pub(crate) fn ds302(enabled: bool) -> &'static [EntryInfo] {
+    if enabled { profiles::DS302 } else { &[] }
+}
+
+/// `GetEntryInfos`: the entry describing `index` in the project's device
+/// profile, DS-302 or the DS-301 table.
+pub fn lookup(cf: &CfSettings, index: u16) -> Option<&'static EntryInfo> {
+    find_in(profile(&cf.profile), index)
+        .or_else(|| find_in(ds302(cf.ds302), index))
+        .or_else(|| find(index))
+}
+
+/// The DS-301 table entry describing `index`, if any.
+pub fn find(index: u16) -> Option<&'static EntryInfo> {
+    find_in(MAPPING, index)
+}
+
+/// `FindIndex`
+pub(crate) fn find_in(table: &'static [EntryInfo], index: u16) -> Option<&'static EntryInfo> {
+    table.iter().find(|m| m.index == index).or_else(|| {
+        table.iter().find(|m| {
+            m.structure & OD_IDENTICAL_INDEXES != 0
+                && m.index < index
+                && (index - m.index).is_multiple_of(m.incr)
+                && m.number(index) < m.nbmax
+        })
     })
 }
 
-/// `StringFormat`: expand a `text %d[(idx,sub)]` name template.
+impl EntryInfo {
+    /// Which of the identical indexes `index` is, from 0.
+    pub fn number(&self, index: u16) -> u32 {
+        ((index - self.index) / self.incr).into()
+    }
+}
+
+/// `StringFormat`: expand a `text %d %X[(idx,sub)]` name template.
 pub fn format_name(template: &str, idx: u32, sub: i64) -> String {
     let Some(open) = template.rfind('[') else {
         return template.to_string();
@@ -500,9 +567,13 @@ pub fn format_name(template: &str, idx: u32, sub: i64) -> String {
         .map(|a| eval_expr(a, idx as i64, sub).unwrap_or(0));
     let mut out = String::new();
     let mut rest = text;
-    while let Some(pos) = rest.find("%d") {
+    while let Some(pos) = rest.find("%d").into_iter().chain(rest.find("%X")).min() {
         out.push_str(&rest[..pos]);
-        out.push_str(&values.next().unwrap_or(0).to_string());
+        let value = values.next().unwrap_or(0);
+        out += &match rest.as_bytes()[pos + 1] {
+            b'X' => format!("{value:X}"),
+            _ => value.to_string(),
+        };
         rest = &rest[pos + 2..];
     }
     out.push_str(rest);
@@ -605,7 +676,7 @@ fn eval_expr(text: &str, idx: i64, sub: i64) -> Option<i64> {
 /// `FindEntryName` with the index number filled in.
 pub fn entry_name(info: &EntryInfo, index: u16) -> String {
     if info.structure & OD_IDENTICAL_INDEXES != 0 {
-        format_name(info.name, (index - info.index) as u32 + 1, 0)
+        format_name(info.name, info.number(index) + 1, 0)
     } else {
         info.name.to_string()
     }
@@ -674,6 +745,7 @@ mod tests {
     fn name_expressions() {
         assert_eq!(format_name("Out %d[(sub - 1)]", 1, 5), "Out 4");
         assert_eq!(format_name("Ch %d.%d[(idx*2, sub+0x10)]", 3, 1), "Ch 6.17");
+        assert_eq!(format_name("Bit 0x%X[((idx-1)*128+sub)]", 2, 3), "Bit 0x83");
         assert_eq!(format_name("Plain", 1, 1), "Plain");
     }
 }

@@ -69,7 +69,11 @@ fn draw_editor(f: &mut Frame, app: &mut App, area: Rect) {
     .areas(area);
     draw_list(f, app, list);
 
-    let note = app.ed.selected().map(object_note).unwrap_or_default();
+    let note = app
+        .ed
+        .selected()
+        .map(|i| object_note(&app.ed.od.canfestival, i))
+        .unwrap_or_default();
     // Borders and a column of padding on each side.
     let note_width = middle.width.saturating_sub(4) as usize;
     let note_lines = if note.is_empty() {

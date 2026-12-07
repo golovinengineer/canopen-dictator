@@ -5,7 +5,8 @@
 //!
 //! Follows `eds_utils.py: GenerateNode`, i.e. what objdictedit stored after
 //! importing the EDS of the project:
-//! - indexes in the DS-301 table get a value only, no mapping entry;
+//! - indexes in the DS-301 table, the project's device profile or DS-302
+//!   get a value only, no mapping entry;
 //! - other VARs get a `struct = 1` user mapping, other ARRAY/RECORDs a
 //!   `struct = 3` one (named sub-entries, CanFestival makes no difference
 //!   between the two) with sub 0 `Number of Entries` and `Compatibility
@@ -17,16 +18,17 @@
 //! - limits become user value-range types (0xA0 on, as objdictedit's Add
 //!   User Type makes them) of the subindexes of user-mapped objects.
 //!
-//! The project keeps more than an `.od` can hold: limits of objects in the
-//! DS-301 table (their types come from the table), `rwr`/`rww`, the
+//! The project keeps more than an `.od` can hold: limits of objects in those
+//! tables (their types come from the table), `rwr`/`rww`, the
 //! TPDO/RPDO distinction, storage group, count label, device information
 //! other than name and description, and disabled objects (left out) are not
-//! written.
+//! written. Nor is the Add menu objdictedit has for DS-404 and DS-406
+//! (`SpecificMenu`).
 
 use anyhow::{Result, anyhow, bail};
 
 use super::pickle::{Py, write_pickle};
-use crate::ds301::{self, Default as TableDefault};
+use crate::ds301::{self, Default as TableDefault, EntryInfo, SubInfo};
 use crate::node::{Value as CfValue, value_range};
 use canopen_dictator_core::model::*;
 
@@ -84,9 +86,7 @@ fn value(text: &str, t: DataType, ctx: &str) -> Result<Option<Py>> {
         | DataType::UnicodeString
         | DataType::Domain => s(text),
         DataType::Real32 | DataType::Real64 => {
-            let f: f64 = trimmed
-                .parse()
-                .map_err(|_| anyhow!("{ctx}: default {text:?} is not a number"))?;
+            let f: f64 = trimmed.parse().or_else(|_| int().map(|i| i as f64))?;
             Py::Float(format!("{f:?}"))
         }
         DataType::Boolean => Py::Bool(int()? != 0),
@@ -144,7 +144,7 @@ pub fn to_node(od: &ObjectDictionary) -> Result<Py> {
     for (index, obj) in od.enabled() {
         let ctx = format!("object 0x{index:04X}");
         let is_list = obj.kind != ObjectKind::Var;
-        let table = ds301::find(index);
+        let table = ds301::lookup(cf, index);
         if let Some(t) = table {
             let table_is_list = t.structure & ds301::OD_MULTIPLE_SUBINDEXES != 0;
             if table_is_list != is_list {
@@ -161,25 +161,25 @@ pub fn to_node(od: &ObjectDictionary) -> Result<Py> {
             }
         }
 
-        // `GetDefaultValue`: table default, else the default of the type.
-        let default_for = |sub: u8, project_type: Option<DataType>| -> Result<Py> {
-            let sctx = format!("{ctx} sub 0x{sub:02X}");
-            if let Some(t) = table
-                && let Some(si) = ds301::sub_info(t, sub)
-            {
-                return Ok(table_default(si.default, table_type(si.ty, &sctx)?));
-            }
-            Ok(type_default(project_type.unwrap_or(DataType::U8)))
-        };
+        // The project's default, else `GetDefaultValue`: the table's, or the
+        // default of the type.
         let value_of = |sub: u8| -> Result<Py> {
             let sctx = format!("{ctx} sub 0x{sub:02X}");
-            match obj.sub(sub) {
-                Some(so) => match value(&so.default, so.data_type, &sctx)? {
-                    Some(v) => Ok(v),
-                    None => default_for(sub, Some(so.data_type)),
-                },
-                None => default_for(sub, None),
-            }
+            let so = obj.sub(sub);
+            let (t, default) = match table {
+                Some(t) => {
+                    let si = ds301::sub_info(t, sub).ok_or_else(|| {
+                        anyhow!(
+                            "{sctx}: CanFestival's \"{}\" has no such subindex",
+                            ds301::entry_name(t, index)
+                        )
+                    })?;
+                    (table_type(si.ty, &sctx)?, si.default)
+                }
+                None => (so.map_or(DataType::U8, |s| s.data_type), TableDefault::Type),
+            };
+            let given = so.map(|s| value(&s.default, t, &sctx)).transpose()?;
+            Ok(given.flatten().unwrap_or_else(|| table_default(default, t)))
         };
 
         // A user mapping's type: a value-range type for a sub with limits.
@@ -313,15 +313,19 @@ pub fn to_node(od: &ObjectDictionary) -> Result<Py> {
         dictionary.insert(k, (index, Py::List(vec![ty, lo, hi])));
     }
 
+    let profile_name = match cf.profile.as_str() {
+        "" => "DS-301",
+        name => name,
+    };
     let mut attrs = vec![
-        ("Profile".to_string(), Py::Dict(Vec::new())),
+        ("Profile".to_string(), table_py(ds301::profile(&cf.profile))),
         ("Description".to_string(), s(&od.device.description)),
         ("Dictionary".to_string(), Py::Dict(dictionary)),
         ("SpecificMenu".to_string(), Py::List(Vec::new())),
         ("ParamsDictionary".to_string(), Py::Dict(params)),
         ("UserMapping".to_string(), Py::Dict(user_mapping)),
-        ("DS302".to_string(), Py::Dict(Vec::new())),
-        ("ProfileName".to_string(), s("DS-301")),
+        ("DS302".to_string(), table_py(ds301::ds302(cf.ds302))),
+        ("ProfileName".to_string(), s(profile_name)),
         ("Type".to_string(), s(cf.node_type.short())),
         ("ID".to_string(), Py::Int(cf.node_id as i128)),
         ("Name".to_string(), s(&cf.node_name)),
@@ -338,6 +342,35 @@ pub fn to_node(od: &ObjectDictionary) -> Result<Py> {
         class: "Node".into(),
         attrs,
     })
+}
+
+/// A profile's `Mapping`, as its `.prf` file defines it.
+pub(crate) fn table_py(table: &[EntryInfo]) -> Py {
+    let int = |i: u32| Py::Int(i.into());
+    let sub = |i: &SubInfo| {
+        let mut sub = vec![
+            (s("name"), s(i.name)),
+            (s("type"), int(i.ty.into())),
+            (s("access"), s(i.access)),
+            (s("pdo"), Py::Bool(i.pdo)),
+        ];
+        sub.extend(i.nbmax.map(|n| (s("nbmax"), int(n))));
+        Py::Dict(sub)
+    };
+    let entry = |e: &EntryInfo| {
+        let mut entry = vec![
+            (s("name"), s(e.name)),
+            (s("struct"), int(e.structure.into())),
+            (s("need"), Py::Bool(e.need)),
+            (s("values"), Py::List(e.subs.iter().map(sub).collect())),
+        ];
+        if e.structure & ds301::OD_IDENTICAL_INDEXES != 0 {
+            entry.push((s("incr"), int(e.incr.into())));
+            entry.push((s("nbmax"), int(e.nbmax)));
+        }
+        (int(e.index.into()), Py::Dict(entry))
+    };
+    Py::Dict(table.iter().map(entry).collect())
 }
 
 /// `AddMappingEntry` result: `{name, struct, need, values}`.

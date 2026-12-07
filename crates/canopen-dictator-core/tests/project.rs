@@ -115,6 +115,23 @@ fn boot_up_flags_and_obj_flags_round_trip() {
 }
 
 #[test]
+fn canfestival_profiles_round_trip_and_use_format_three() {
+    let mut od = common::sample_project();
+    od.canfestival.profile = "DS-402".into();
+    let text = project::to_toml(&od);
+    assert!(text.starts_with("format = 3\n"));
+    assert_eq!(project::from_toml(&text).unwrap(), od);
+    let err = project::from_toml(&text.replace("DS-402", "DS-999")).unwrap_err();
+    assert!(err.to_string().contains("unknown CanFestival profile"));
+
+    od.canfestival.profile.clear();
+    od.canfestival.ds302 = true;
+    let text = project::to_toml(&od);
+    assert!(text.starts_with("format = 3\n"));
+    assert_eq!(project::from_toml(&text).unwrap(), od);
+}
+
+#[test]
 fn srdo_round_trips_and_uses_format_three() {
     let mut od = common::sample_project();
     od.objects.get_mut(&0x2000).unwrap().subs[0].srdo = Srdo::Tx;

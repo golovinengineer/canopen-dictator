@@ -89,6 +89,8 @@ fn index_and_setting_checks() {
     assert!(e.setting_ok("node_id", "127"));
     assert!(!e.setting_ok("node_id", "128"));
     assert!(!e.setting_ok("node_type", "boss"));
+    assert!(e.setting_ok("profile", "DS-402") && e.setting_ok("profile", ""));
+    assert!(!e.setting_ok("profile", "DS-999"));
     assert!(e.setting_ok("baud_rates", "125, 250"));
     assert!(!e.setting_ok("granularity", "x"));
     assert!(value_ok("$NODEID+0x180", DataType::U32));

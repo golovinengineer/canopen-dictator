@@ -5,7 +5,8 @@
 //! (`eds_utils.py: GenerateNode`).
 //!
 //! Differences from the project model, all inherited from CanFestival:
-//! - entries known to its DS-301 table take name, sub-entry names, types and
+//! - entries known to its DS-301 table, or to the project's device profile
+//!   or DS-302, take name, sub-entry names, types and
 //!   access rights from that table, not from the project;
 //! - other ARRAY/RECORD objects become "one variable per subindex" entries
 //!   whose sub 0 is a read-only `Number of Entries` UNS8;
@@ -125,6 +126,7 @@ fn parse_default(text: &str, t: DataType, node_id: u8, ctx: &str) -> Result<Opti
         | DataType::Domain => Value::Str(text.to_string()),
         DataType::Real32 | DataType::Real64 => Value::Real(
             text.parse::<f64>()
+                .or_else(|e| parse_int(text).map(|i| i as f64).ok_or(e))
                 .map_err(|_| anyhow!("{ctx}: default {text:?} is not a number"))?,
         ),
         _ => {
@@ -211,8 +213,8 @@ impl CfNode {
         for (index, obj) in od.enabled() {
             let ctx = format!("object 0x{index:04X}");
             let is_list = obj.kind != ObjectKind::Var;
-            let table = ds301::find(index);
-            let pdo_number = table.map(|t| (index - t.index) as u32).unwrap_or(0);
+            let table = ds301::lookup(cf, index);
+            let number = table.map_or(0, |t| t.number(index));
 
             if let Some(t) = table {
                 let table_is_list = t.structure & ds301::OD_MULTIPLE_SUBINDEXES != 0;
@@ -237,7 +239,7 @@ impl CfNode {
                     && let Some(si) = ds301::sub_info(t, sub)
                 {
                     return Ok((
-                        ds301::format_name(si.name, pdo_number + 1, sub as i64),
+                        ds301::format_name(si.name, number + 1, sub as i64),
                         table_type(si.ty, &sctx)?,
                         access_upper(si.access),
                         si.default,
@@ -286,9 +288,17 @@ impl CfNode {
                         Some(s) => parse_default(&s.default, data_type, cf.node_id, &sctx)?,
                         None => None,
                     };
-                    given.unwrap_or_else(|| {
-                        table_default(default, data_type, cf.node_id, pdo_number)
-                    })
+                    // The project's checks know its own type, not the table's.
+                    if let (Some(Value::Int(i)), Some((lo, hi))) = (&given, data_type.int_range())
+                        && project_sub.is_some_and(|s| s.data_type != data_type)
+                        && !(lo..=hi).contains(i)
+                    {
+                        bail!(
+                            "{sctx}: default {i} does not fit {}, the type CanFestival gives it",
+                            data_type.cia_name()
+                        );
+                    }
+                    given.unwrap_or_else(|| table_default(default, data_type, cf.node_id, number))
                 };
                 subs.push(CfSub {
                     name,

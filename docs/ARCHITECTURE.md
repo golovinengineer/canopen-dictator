@@ -61,7 +61,8 @@ the oldest format that holds its content, so mixed-version teams and CI
 pinned to an older Dictator keep working until someone uses the new feature.
 Format 2 added `boot_up_master`, `boot_up_slave` and `obj_flags`, which 0.5
 would drop on save; format 1 reads as format 2 unchanged.
-Format 3 added `srdo`, which 0.6 would drop on save.
+Format 3 added `srdo` and the CanFestival `profile` and `ds302`, which 0.6
+would drop on save.
 
 ### What "CanFestival-compatible" means here
 
@@ -74,6 +75,17 @@ imported an EDS, and that import, not the templates, decides most names:
   The project's names for those objects never reach the C code
   (`_obj1800_COB_ID_used_by_PDO`, not "COB-ID used by TPDO"; 0x1008 is CONST
   whatever the project says).
+- With `profile` or `ds302` set in `[canfestival]`, the same goes for the
+  objects in that device profile or DS-302 (`profiles.rs`, from CanFestival's
+  `config/*.prf`), looked up before the DS-301 table. An array of identical
+  subindexes there is one C array (`<node>_Read_Inputs_8_Bit[2]`).
+  CanFestival's EDS import turns the profile on by the number in 0x1000;
+  Dictator only when the project says so, so that a device type doesn't rename
+  C variables. `.od` and `.dcf` import sets both, unless the file defines
+  its objects differently from Dictator's tables (for a `.dcf`: another kind or
+  type, or an extra subindex); then they stay as the file has them. Two mapped
+  objects that make the same C variable, as some in the profiles do, are an
+  error.
 - Every other ARRAY/RECORD becomes one variable per subindex
   (`<node>_<Object>_<Sub>`), sub 0 is a read-only UNS8 `Number of Entries`.
 - Missing subindexes are filled with `Compatibility Entry` (see 0x1800 sub 4).
@@ -198,7 +210,9 @@ Names, types and access come from the file's `Profile` / `DS302` /
   import has fewer objects than the XDD import of the same project.
 
 Export builds the node the way objdictedit's EDS import does
-(`eds_utils.py: GenerateNode`): DS-301 table indexes get only a value; other
+(`eds_utils.py: GenerateNode`): indexes in the DS-301 table, the project's
+device profile or DS-302 get only a value, of the table's type (a subindex the
+table doesn't have is an error), and the profile tables go into the `.od`; other
 objects get a user mapping (`struct` 1 for VAR, 3 for ARRAY and RECORD alike,
 so an ARRAY comes back as a RECORD), sub 0 `Number of Entries`,
 `Compatibility Entry` in holes; missing values take the table default,

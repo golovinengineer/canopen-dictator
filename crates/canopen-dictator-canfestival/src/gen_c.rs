@@ -268,6 +268,8 @@ struct Gen<'a> {
     header_decls: String,
     /// Value-range types in order of first use; `valueRange_N` is N-1 here.
     ranges: Vec<(DataType, Value, Value)>,
+    /// Mapped variables and their index.
+    names: BTreeMap<String, u16>,
 }
 
 impl Gen<'_> {
@@ -289,6 +291,18 @@ impl Gen<'_> {
         } else {
             sub.access
         }
+    }
+
+    /// Two mapped variables of one name don't compile, and CanFestival's
+    /// profiles have some (DS-410 0x6020 and 0x6023).
+    fn define(&mut self, name: &str, index: u16) -> Result<()> {
+        if let Some(other) = self.names.insert(name.to_string(), index) {
+            bail!(
+                "objects 0x{other:04X} and 0x{index:04X} both make the C variable {name}. Rename \
+                 or disable one; if the device profile names them, disable one or turn it off."
+            );
+        }
+        Ok(())
     }
 
     /// Variables and subindex table of one entry; returns (text, callbacks).
@@ -335,6 +349,7 @@ impl Gen<'_> {
             let (value, comment) = compute_value(&ti.od, &sub0.value);
             if variable {
                 let name = undigit(format_name(&sub0.name));
+                self.define(&name, index)?;
                 let _ = writeln!(
                     self.header_decls,
                     "extern {ty} {vp}{name}{suffix};\t\t/* Mapped at index 0x{index:04X}, subindex 0x00*/"
@@ -381,6 +396,7 @@ impl Gen<'_> {
                 let length = last;
                 if variable {
                     let name = undigit(format_name(&e.name));
+                    self.define(&name, index)?;
                     if is_const {
                         let _ = writeln!(
                             self.header_decls,
@@ -421,7 +437,12 @@ impl Gen<'_> {
                     for (i, sub) in e.subs.iter().enumerate().skip(1) {
                         let sep = if i == last { "" } else { "," };
                         let (value, comment) = compute_value(&ti.od, &sub.value);
-                        let _ = writeln!(s, "                      {value}{sep}{comment}");
+                        // A pointer to a string literal, as upstream casts it.
+                        let cast = match (ti.size, ti.c.as_str()) {
+                            (Some(_), "UNS8") => "(UNS8*)",
+                            _ => "",
+                        };
+                        let _ = writeln!(s, "                      {cast}{value}{sep}{comment}");
                     }
                     s.push_str("                    };\n");
                 }
@@ -435,6 +456,7 @@ impl Gen<'_> {
                     let (value, comment) = compute_value(&ti.od, &sub.value);
                     let name = format_name(&sub.name);
                     if variable {
+                        self.define(&format!("{parent}_{name}"), index)?;
                         let _ = writeln!(
                             self.header_decls,
                             "extern {ty} {vp}{parent}_{name}{suffix};\t\t/* Mapped at index 0x{index:04X}, subindex 0x{i:02X} */"
@@ -690,6 +712,7 @@ pub fn generate_from_node(
         mapped: String::new(),
         header_decls: String::new(),
         ranges: Vec::new(),
+        names: BTreeMap::new(),
     };
     let list: Vec<(u16, &CfEntry)> = node
         .entries

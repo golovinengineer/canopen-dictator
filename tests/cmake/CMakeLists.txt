@@ -132,6 +132,17 @@ dictator_add_object_dictionary(od_upstream
   STACK   canfestival
   LINK    cf_upstream)
 
+# A DS-401 node with DS-302, for both stacks.
+set(profiles "${CMAKE_CURRENT_SOURCE_DIR}/../../crates/canopen-dictator-canfestival/tests/data/profiles/profiles.od")
+dictator_add_object_dictionary(od_profiles
+  PROJECT "${profiles}"
+  STACK   co_stack
+  LINK    canfestival)
+dictator_add_object_dictionary(od_profiles_upstream
+  PROJECT "${profiles}"
+  STACK   canfestival
+  LINK    cf_upstream)
+
 # CANopenNode (Apache-2.0) at the commit the CANopenNode export follows. Its
 # CANopen.c checks OD.h's OD_CNT_* counts with #error; compiled, not linked.
 FetchContent_Declare(canopennode
